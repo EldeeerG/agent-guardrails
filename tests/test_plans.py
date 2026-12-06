@@ -1,0 +1,107 @@
+from guardrails import cli
+from guardrails.checks import plans
+
+TEMPLATE = """# T<NN>-<NNN>: <Judul>
+
+| Item | Nilai |
+|---|---|
+| Tahap | <N>: <nama> |
+| Status | belum |
+
+## Tujuan
+x
+
+## Hasil
+"""
+
+
+def task(status="belum", hasil="", tujuan=True, extra=""):
+    body = "## Tujuan\nx\n\n" if tujuan else ""
+    return (f"# T01-001: A\n\n| Item | Nilai |\n|---|---|\n| Tahap | 1: a |\n| Status | {status} |\n\n"
+            f"{body}{extra}## Hasil\n{hasil}\n")
+
+
+def msgs(findings):
+    return sorted(f.pesan for f in findings)
+
+
+def test_task_clean_and_extra_sections_allowed():
+    assert plans.check_task("d/T01-001-a.md", task(extra="## Catatan\ny\n\n"), TEMPLATE) == []
+    assert plans.check_task("d/T01-001-a.md", task("selesai", "dikerjakan"), TEMPLATE) == []
+
+
+def test_task_violations():
+    assert msgs(plans.check_task("d/t1.md", task("beres", tujuan=False), TEMPLATE)) == [
+        "bagian Tujuan tidak ada",
+        "nama file task tidak sesuai pola",
+        "status 'beres' tidak dikenal",
+    ]
+    assert msgs(plans.check_task("d/T01-001-a.md", task("selesai"), TEMPLATE)) == [
+        "task selesai tapi bagian Hasil kosong"
+    ]
+    swapped = task().replace("## Tujuan\nx\n\n", "") + "## Tujuan\nx\n"
+    assert msgs(plans.check_task("d/T01-001-a.md", swapped, TEMPLATE)) == ["urutan bagian berbeda dari template"]
+    no_table = task().replace("| Tahap | 1: a |\n", "")
+    assert msgs(plans.check_task("d/T01-001-a.md", no_table, TEMPLATE)) == ["tabel task tanpa baris Tahap"]
+
+
+INDEX = """| ID | Judul | Dependensi | Status |
+|---|---|---|---|
+| T01-001 | [A](T01-001-a.md) | tidak ada | selesai |
+| T01-002 | [B](T01-002-b.md) | T01-001 | belum |
+"""
+
+
+def test_index_in_sync():
+    assert plans.check_index("i", INDEX, {"T01-001-a.md": "selesai", "T01-002-b.md": "belum"}) == []
+
+
+def test_index_out_of_sync():
+    assert msgs(plans.check_index("i", INDEX, {"T01-001-a.md": "dikerjakan", "T01-003-c.md": "belum"})) == [
+        "T01-003-c.md tidak tercantum di indeks",
+        "menunjuk T01-002-b.md yang tidak ada",
+        "status T01-001-a.md di indeks 'selesai', di file 'dikerjakan'",
+    ]
+
+
+def test_plan_findings_on_disk(tmp_path):
+    ws = tmp_path
+    plan = ws / "Project" / "Plan"
+    stage = plan / "p" / "tasks" / "tahap-1-x"
+    stage.mkdir(parents=True)
+    (plan / "_template-task.md").write_text(TEMPLATE, encoding="utf-8")
+    (stage / "T01-001-a.md").write_text(task("selesai", "ok"), encoding="utf-8")
+    (stage / "_index.md").write_text(INDEX.replace("| T01-002", "x"), encoding="utf-8")
+    assert cli.plan_findings([stage / "T01-001-a.md"], ws) == []
+    (stage / "_index.md").unlink()
+    assert msgs(cli.plan_findings([ws], ws)) == ["folder tahap tanpa _index.md"]
+
+
+def test_index_with_order_column_like_foobar():
+    index = ("| Urutan | ID | Judul | Dependensi | Estimasi | Status |\n|---|---|---|---|---|---|\n"
+             "| 1 | T02-001 | [A](T02-001-a.md) | tidak ada | 30 menit | selesai |\n"
+             "| 10a | T02-029 | [B](T02-029-b.md) | T02-001 | 45 menit | belum |\n")
+    assert plans.check_index("i", index, {"T02-001-a.md": "selesai", "T02-029-b.md": "belum"}) == []
+
+
+def test_index_without_links_like_bug_hunting():
+    index = ("| ID | Judul | Dependensi | Status |\n|---|---|---|---|\n"
+             "| T01-001 | Skeleton project | tidak ada | selesai |\n"
+             "| T01-002 | Script audit | T01-001 | belum |\n"
+             "| T01-009 | Hilang | T01-001 | belum |\n")
+    statuses = {"T01-001-skeleton.md": "selesai", "T01-002-script.md": "dikerjakan"}
+    assert msgs(plans.check_index("i", index, statuses)) == [
+        "menunjuk T01-009 yang tidak ada",
+        "status T01-002-script.md di indeks 'belum', di file 'dikerjakan'",
+    ]
+
+
+def test_status_with_note():
+    assert plans.base_status("dikerjakan (menunggu review user)") == "dikerjakan"
+    assert plans.check_task("d/T01-001-a.md", task("dikerjakan (menunggu review user)"), TEMPLATE) == []
+    assert msgs(plans.check_task("d/T01-001-a.md", task("beres (x)"), TEMPLATE)) == ["status 'beres (x)' tidak dikenal"]
+    assert msgs(plans.check_task("d/T01-001-a.md", task("selesai (dicek)"), TEMPLATE)) == [
+        "task selesai tapi bagian Hasil kosong"
+    ]
+    index = "| T01-001 | [A](T01-001-a.md) | tidak ada | dikerjakan |\n"
+    assert plans.check_index("i", index, {"T01-001-a.md": "dikerjakan (menunggu review user)"}) == []

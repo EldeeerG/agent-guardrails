@@ -1,0 +1,3 @@
+# Fixture berisi pelanggaran yang disengaja untuk test; laporan audit mengutip pelanggaran yang dilaporkannya.
+[abaikan]
+"*" = ["tests/fixtures/*", "docs/audit-*"]

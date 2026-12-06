@@ -1,0 +1,160 @@
+import argparse
+import functools
+import sys
+from pathlib import Path
+
+import guardrails.checks  # noqa: F401  (mendaftarkan cek)
+from guardrails import config, report
+from guardrails.checks import plans, structure
+from guardrails.core import Finding, run_file_checks
+
+SKIP_DIRS = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache"}
+WORKSPACE = Path.home() / "Coding-Ceria"
+
+
+def read_text(path: Path) -> str | None:
+    data = path.read_bytes()
+    if b"\0" in data[:8192]:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def walk(path: Path):
+    """Semua file di bawah `path`, tanpa folder di SKIP_DIRS."""
+    for f in sorted(path.rglob("*")):
+        if f.is_file() and not SKIP_DIRS.intersection(f.relative_to(path).parts):
+            yield f
+
+
+def iter_files(path: Path):
+    if path.is_file():
+        yield path
+    else:
+        yield from walk(path)
+
+
+@functools.cache
+def dir_patterns(d: Path) -> tuple[str, ...]:
+    gi = d / ".gitignore"
+    return tuple(config.gitignore_patterns(gi.read_text(encoding="utf-8"))) if gi.is_file() else ()
+
+
+def gitignored(f: Path) -> bool:
+    """Cocokkan `f` dengan `.gitignore` setiap folder dari folder `f` naik sampai root project-nya."""
+    root = config.find_root(f)
+    for d in (f.parent, *f.parent.parents):
+        patterns = dir_patterns(d)
+        if patterns and config.gitignore_match(f.relative_to(d).as_posix(), list(patterns)):
+            return True
+        if d == root:
+            return False
+    return False
+
+
+def check_file(path: Path) -> list[Finding]:
+    text = read_text(path)
+    if text is None:
+        return []
+    root = config.find_root(path)
+    abaikan = config.load(root)
+    rel = path.relative_to(root).as_posix()
+    return run_file_checks(path.as_posix(), text, lambda aturan: config.is_skipped(abaikan, aturan, rel))
+
+
+def layout_snapshot(ws: Path) -> structure.Layout:
+    def names(d: Path, dirs: bool) -> list[str]:
+        return sorted(e.name for e in d.iterdir() if e.is_dir() == dirs) if d.is_dir() else []
+
+    plan, proj = ws / "Project" / "Plan", ws / "Project" / "Project"
+    return structure.Layout(ws.as_posix(), names(ws, False), names(plan, False), names(plan, True), names(proj, True),
+                            names(ws / "Project", True))
+
+
+def is_legacy(path: Path, ws: Path) -> bool:
+    return any(path == d or d in path.parents for d in (ws / "Project" / n for n in structure.LEGACY_FOLDERS))
+
+
+def project_snapshot(d: Path) -> dict[str, str | None]:
+    files = {}
+    for f in walk(d):
+        rel = f.relative_to(d).as_posix()
+        files[rel] = f.read_text(encoding="utf-8") if rel in ("README.md", ".gitignore") else None
+    return files
+
+
+def tree_findings(paths: list[Path], ws: Path = WORKSPACE) -> list[Finding]:
+    """Cek struktur untuk path di dalam workspace: layout sekali, lalu tiap project yang tersentuh."""
+    projects_dir = ws / "Project" / "Project"
+    inside = [p for p in paths if p == ws or ws in p.parents]
+    if not inside:
+        return []
+    projects = set()
+    for p in inside:
+        if p == projects_dir or p in projects_dir.parents:
+            projects |= {d for d in projects_dir.iterdir() if d.is_dir()}
+        elif projects_dir in p.parents:
+            projects.add(projects_dir / p.relative_to(projects_dir).parts[0])
+    out = structure.check_layout(layout_snapshot(ws))
+    for d in sorted(projects):
+        out += structure.check_project(d.as_posix(), project_snapshot(d))
+    return out + plan_findings(inside, ws)
+
+
+def stage_dirs(p: Path) -> set[Path]:
+    """Folder tahap (`Plan/<p>/tasks/<tahap>/`) yang berada di bawah `p` atau berisi `p`."""
+    if p.is_file():
+        p = p.parent
+    if p.parent.name == "tasks":
+        return {p}
+    return {d for d in p.rglob("*") if d.is_dir() and d.parent.name == "tasks"}
+
+
+def plan_findings(paths: list[Path], ws: Path) -> list[Finding]:
+    plan_dir = ws / "Project" / "Plan"
+    template_file = plan_dir / "_template-task.md"
+    if not template_file.exists():
+        return []
+    template = template_file.read_text(encoding="utf-8")
+    stages = set()
+    for p in paths:
+        if p == plan_dir or plan_dir in p.parents:
+            stages |= stage_dirs(p)
+        elif p in plan_dir.parents:
+            stages |= stage_dirs(plan_dir)
+    out = []
+    for d in sorted(stages):
+        statuses = {}
+        for f in sorted(d.glob("*.md")):
+            if f.name == "_index.md":
+                continue
+            text = f.read_text(encoding="utf-8")
+            statuses[f.name] = plans.table(text).get("Status", "")
+            out += plans.check_task(f.as_posix(), text, template)
+        index = d / "_index.md"
+        if index.exists():
+            out += plans.check_index(index.as_posix(), index.read_text(encoding="utf-8"), statuses)
+        else:
+            out.append(Finding("plan", d.as_posix(), 0, "folder tahap tanpa _index.md",
+                               "Buat _index.md berisi ID, judul, dependensi, dan status tiap task"))
+    return out
+
+
+def check_paths(paths: list[Path], ws: Path = WORKSPACE) -> list[Finding]:
+    paths = [p.resolve() for p in paths if not is_legacy(p.resolve(), ws)]
+    files = [f for p in paths for f in iter_files(p) if not is_legacy(f, ws) and not gitignored(f)]
+    return [finding for f in files for finding in check_file(f)] + tree_findings(paths, ws)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="guard")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("check").add_argument("paths", nargs="+", type=Path)
+    args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+    findings = check_paths(args.paths)
+    if findings:
+        print(report.format(findings))
+    sys.exit(1 if report.has_error(findings) else 0)

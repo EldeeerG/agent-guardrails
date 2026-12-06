@@ -1,0 +1,90 @@
+import re
+from dataclasses import dataclass
+
+from guardrails.config import gitignore_match, gitignore_patterns
+from guardrails.core import Finding
+
+KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+LEGACY_NAMES = {"Green Pink"}  # CLAUDE.md: folder lama ber-spasi dibiarkan
+# Folder lama di Coding-Ceria/Project/ di luar Plan/ dan Project/ (agent-guardrails T02-003): dilewati semua cek.
+LEGACY_FOLDERS = {"BI", "Bot", "KRPA", "MyInvestment", "PRW", "SC", "google trends analytics"}
+STATUS_VALUES = ("skeleton", "dalam pengerjaan", "selesai", "in progress", "done")
+STATUS_LIST = "skeleton / dalam pengerjaan / selesai (atau in progress / done)"
+
+
+@dataclass(frozen=True)
+class Layout:
+    """Isi folder yang diatur CLAUDE.md, sebagai nama: `root/`, `Project/`, `Project/Plan/`, `Project/Project/`."""
+
+    root: str
+    root_files: list[str]
+    plan_files: list[str]
+    plan_dirs: list[str]
+    project_dirs: list[str]
+    top_dirs: list[str] = ()
+
+
+def check_layout(w: Layout) -> list[Finding]:
+    out = []
+    for name in w.top_dirs:
+        if name not in {"Plan", "Project"} | LEGACY_FOLDERS:
+            out.append(Finding("layout", f"{w.root}/Project/{name}", 0, "folder di luar Plan/ dan Project/",
+                               "Pindahkan kode ke Project/Project/<nama-project>/ dan plan ke Project/Plan/<nama-project>/"))
+    for name in w.root_files:
+        if name != "CLAUDE.md":
+            out.append(Finding("layout", f"{w.root}/{name}", 0, "file lepas di root workspace",
+                               "Pindahkan ke folder project di Project/Project/<nama-project>/"))
+    for name in w.plan_files:
+        if name != "_template-task.md":
+            out.append(Finding("layout", f"{w.root}/Project/Plan/{name}", 0, "file lepas di Project/Plan/",
+                               "Pindahkan ke Project/Plan/<nama-project>/"))
+    for parent, names in (("Plan", w.plan_dirs), ("Project", w.project_dirs)):
+        for name in names:
+            if not KEBAB.match(name) and name not in LEGACY_NAMES:
+                out.append(Finding("layout", f"{w.root}/Project/{parent}/{name}", 0,
+                                   "nama project bukan kebab-case",
+                                   "Ganti nama dengan huruf kecil, angka, dan tanda hubung, sama di Plan/ dan Project/"))
+    for name in w.project_dirs:
+        if name not in w.plan_dirs:
+            out.append(Finding("layout", f"{w.root}/Project/Project/{name}", 0,
+                               "project tanpa folder plan dengan nama sama",
+                               f"Buat Project/Plan/{name}/ berisi plan induk"))
+    return out
+
+
+def check_project(path: str, files: dict[str, str | None]) -> list[Finding]:
+    """`files`: path relatif (posix) semua file project; isi hanya untuk README.md dan .gitignore."""
+    out = []
+    readme = files.get("README.md")
+    if readme is None:
+        out.append(Finding("struktur", path, 0, "tidak ada README.md",
+                           "Buat README berisi tujuan, link plan, struktur, cara install/run/test, dan Status"))
+    else:
+        out += check_readme_status(f"{path}/README.md", readme)
+    gitignore = files.get(".gitignore")
+    if gitignore is None:
+        out.append(Finding("struktur", path, 0, "tidak ada .gitignore",
+                           "Buat .gitignore; data runtime dan rahasia harus di-gitignore"))
+    if ".env" in files:
+        if not gitignore_match(".env", gitignore_patterns(gitignore or "")):
+            out.append(Finding("struktur", f"{path}/.env", 0, ".env tidak di-gitignore", "Tambahkan .env ke .gitignore"))
+        if ".env.example" not in files:
+            out.append(Finding("struktur", path, 0, "ada .env tanpa .env.example",
+                               "Buat .env.example berisi nama variabel tanpa nilai rahasia"))
+    if any(f.endswith(".py") for f in files) and "pyproject.toml" not in files:
+        out.append(Finding("struktur", path, 0, "ada file Python tanpa pyproject.toml",
+                           "Pakai uv: jalankan uv init dan kelola dependensi di pyproject.toml"))
+    return out
+
+
+def check_readme_status(path: str, readme: str) -> list[Finding]:
+    lines = readme.splitlines()
+    for n, line in enumerate(lines, 1):
+        if re.match(r"^#+\s*status\s*$", line, re.IGNORECASE):
+            value = next((l.strip() for l in lines[n:] if l.strip()), "")
+            if value.lower().startswith(STATUS_VALUES):
+                return []
+            return [Finding("struktur", path, n, f"bagian Status tidak diawali {STATUS_LIST}",
+                            "Awali baris pertama bagian Status dengan salah satu nilai itu, lalu rinciannya")]
+    return [Finding("struktur", path, 0, "README tanpa bagian Status",
+                    f"Tambahkan heading Status berisi {STATUS_LIST}")]

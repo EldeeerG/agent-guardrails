@@ -1,0 +1,23 @@
+[project]
+name = "agent-guardrails"
+version = "0.1.0"
+description = "Cek otomatis untuk aturan workspace, dijalankan lewat hook Claude Code."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+guard = "guardrails.cli:main"
+guard-hook = "guardrails.hooks:main"
+
+[build-system]
+requires = ["uv_build>=0.8.17,<0.9.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "guardrails"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
