@@ -9,7 +9,7 @@ Plan: [`Plan/agent-guardrails/01-rencana-awal.md`](../../Plan/agent-guardrails/0
 
 ```
 src/guardrails/
-├── checks/      fungsi cek murni
+├── checks/      fungsi cek murni (command.py: cek perintah shell)
 ├── report.py    format pesan
 ├── cli.py       guard check <path...>
 └── hooks.py     guard-hook, dipanggil Claude Code
@@ -32,4 +32,5 @@ Dalam pengerjaan: Tahap 1 selesai (22 Nov 2026), hook terpasang di `~/.claude/se
 (`docs/audit-T01-009.txt`) ke 1 (`docs/audit-T02-008.txt`, dash di README bug-hunting yang menunggu task
 bug-hunting). Tahap 3 (verifikasi UI terukur) belum direncanakan per task. Tahap 4 (bahasa dokumentasi, plan 02) selesai
 (30 Nov 2026): Status README menerima `in progress` / `done`, dan cek `bahasa` memberi peringatan untuk README dan `docs/`
-berbahasa Indonesia.
+berbahasa Indonesia. Tahap 5 (hook perintah shell, plan 03) selesai (6 Des 2026): perintah Bash dan PowerShell yang
+mematikan proses berdasarkan nama program ditolak sebelum jalan.

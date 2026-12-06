@@ -1,10 +1,11 @@
-"""Dipanggil Claude Code. `guard-hook post`: cek file yang baru diedit. `guard-hook pre`: gerbang "mulai"."""
+"""Dipanggil Claude Code. `guard-hook post`: cek file yang baru diedit. `guard-hook pre`: gerbang "mulai" dan cek
+perintah shell."""
 import json
 import sys
 from pathlib import Path
 
 from guardrails import cli, report
-from guardrails.checks import gate, plans
+from guardrails.checks import command, gate, plans
 from guardrails.core import Finding
 
 
@@ -41,7 +42,11 @@ def post(payload: dict, ws: Path = cli.WORKSPACE) -> tuple[int, str, str]:
 
 
 def pre(payload: dict, ws: Path = cli.WORKSPACE) -> tuple[int, str, str]:
-    """Gerbang "mulai": tolak tulis ke Project/Project/<p>/ tanpa task berstatus dikerjakan."""
+    """Perintah shell: tolak kill berdasarkan nama. Edit/Write: gerbang "mulai" untuk Project/Project/<p>/."""
+    command_text = payload.get("tool_input", {}).get("command")
+    if command_text:
+        findings = command.kill_by_name(command_text)
+        return (2, "", report.format(findings)) if findings else (0, "", "")
     raw = payload.get("tool_input", {}).get("file_path")
     projects = ws / "Project" / "Project"
     if not raw or projects not in Path(raw).resolve().parents:

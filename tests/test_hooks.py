@@ -91,3 +91,17 @@ def test_gate_blocks_new_project_and_ignores_plans_and_outside(tmp_path):
 def test_gate_accepts_status_with_note(tmp_path):
     ws = gate_ws(tmp_path, "dikerjakan (menunggu review user)")
     assert hooks.pre(payload(ws / "Project" / "Project" / "a" / "x.py"), ws) == (0, "", "")
+
+
+def shell(command, tool="Bash"):
+    return {"tool_name": tool, "tool_input": {"command": command}}
+
+
+def test_shell_kill_by_name_is_blocked(tmp_path):
+    code, out, err = hooks.pre(shell("node tools/cdp.mjs close; taskkill //F //IM python.exe >/dev/null 2>&1"),
+                               make_ws(tmp_path))
+    assert code == 2 and out == "" and err.startswith("perintah: taskkill //F //IM python.exe")
+
+
+def test_shell_kill_by_pid_passes(tmp_path):
+    assert hooks.pre(shell("Stop-Process -Id 42", "PowerShell"), make_ws(tmp_path)) == (0, "", "")
