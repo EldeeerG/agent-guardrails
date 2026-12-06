@@ -12,6 +12,8 @@ def make_ws(tmp_path):
         d = ws / "Project" / "Project" / p
         d.mkdir(parents=True)
         (d / ".gitignore").write_text("")
+        (d / ".git").mkdir()
+        (d / ".git" / "config").write_text('[remote "origin"]\n\turl = https://github.com/EldeeerG/x.git\n')
     (ws / "Project" / "Project" / "a" / "README.md").write_text(CLEAN_README)
     return ws  # project b sengaja tanpa README
 

@@ -1,6 +1,7 @@
 from guardrails import cli
 from guardrails.checks.structure import Layout, check_layout, check_project, check_readme_status
 
+GITHUB_CONFIG = '[core]\n\tbare = false\n[remote "origin"]\n\turl = https://github.com/EldeeerG/p.git\n'
 GOOD_README = "# x\n\n## Status\n\nDalam pengerjaan: tahap 1.\n"
 
 
@@ -26,12 +27,12 @@ def test_layout_violations():
 
 def test_project_clean():
     files = {"README.md": GOOD_README, ".gitignore": ".env\n", ".env": None, ".env.example": None,
-             "pyproject.toml": None, "src/a.py": None}
+             "pyproject.toml": None, "src/a.py": None, ".git/config": GITHUB_CONFIG}
     assert check_project("p", files) == []
 
 
 def test_project_violations():
-    files = {".env": None, "tools/x.py": None}
+    files = {".env": None, "tools/x.py": None, ".git/config": GITHUB_CONFIG}
     assert msgs(check_project("p", files)) == [
         ".env tidak di-gitignore",
         "ada .env tanpa .env.example",
@@ -62,6 +63,8 @@ def test_tree_findings_scope(tmp_path):
     ok = ws / "Project" / "Project" / "ok"
     (ok / "README.md").write_text(GOOD_README)
     (ok / ".gitignore").write_text("")
+    (ok / ".git").mkdir()
+    (ok / ".git" / "config").write_text(GITHUB_CONFIG)
 
     one = cli.tree_findings([ok / "README.md"], ws)
     assert msgs(one) == ["project tanpa folder plan dengan nama sama"]  # layout tetap dicek, project rusak tidak
@@ -83,3 +86,14 @@ def test_legacy_folders_skipped(tmp_path):
     bad.write_text("print('" + chr(0x2728) + "')\n", encoding="utf-8")
     assert cli.check_paths([bad], ws) == []
     assert cli.check_paths([ws / "Project"], ws) == []
+
+
+def test_project_git_and_github():
+    base = {"README.md": GOOD_README, ".gitignore": ""}
+    assert check_project("p", {**base, ".git/config": GITHUB_CONFIG}) == []
+    assert check_project("p", {**base, ".git": None}) == []
+    no_git = check_project("p", base)
+    assert msgs(no_git) == ["project tanpa git"] and no_git[0].tingkat == "peringatan"
+    other_host = GITHUB_CONFIG.replace("github.com", "gitlab.com")
+    assert msgs(check_project("p", {**base, ".git/config": other_host})) == ["project tanpa remote GitHub"]
+    assert msgs(check_project("p", {**base, ".git/config": "[core]\n\tbare = false\n"})) == ["project tanpa remote GitHub"]

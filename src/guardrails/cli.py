@@ -82,6 +82,11 @@ def project_snapshot(d: Path) -> dict[str, str | None]:
     for f in walk(d):
         rel = f.relative_to(d).as_posix()
         files[rel] = f.read_text(encoding="utf-8") if rel in ("README.md", ".gitignore") else None
+    git = d / ".git"
+    if git.is_dir() and (git / "config").is_file():
+        files[".git/config"] = (git / "config").read_text(encoding="utf-8")
+    elif git.is_file():
+        files[".git"] = None
     return files
 
 

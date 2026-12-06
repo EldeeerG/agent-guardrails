@@ -10,6 +10,7 @@ LEGACY_NAMES = {"Green Pink"}  # CLAUDE.md: folder lama ber-spasi dibiarkan
 LEGACY_FOLDERS = {"BI", "Bot", "KRPA", "MyInvestment", "PRW", "SC", "google trends analytics"}
 STATUS_VALUES = ("skeleton", "dalam pengerjaan", "selesai", "in progress", "done")
 STATUS_LIST = "skeleton / dalam pengerjaan / selesai (atau in progress / done)"
+GITHUB_ORIGIN = re.compile(r'\[remote "origin"\][^\[]*\burl\s*=\s*\S*github\.com')
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,8 @@ def check_layout(w: Layout) -> list[Finding]:
 
 
 def check_project(path: str, files: dict[str, str | None]) -> list[Finding]:
-    """`files`: path relatif (posix) semua file project; isi hanya untuk README.md dan .gitignore."""
+    """`files`: path relatif (posix) semua file project; isi hanya untuk README.md, .gitignore, dan .git/config.
+    `.git` dengan nilai None berarti `.git` berupa file (worktree)."""
     out = []
     readme = files.get("README.md")
     if readme is None:
@@ -74,7 +76,19 @@ def check_project(path: str, files: dict[str, str | None]) -> list[Finding]:
     if any(f.endswith(".py") for f in files) and "pyproject.toml" not in files:
         out.append(Finding("struktur", path, 0, "ada file Python tanpa pyproject.toml",
                            "Pakai uv: jalankan uv init dan kelola dependensi di pyproject.toml"))
-    return out
+    return out + check_git(path, files)
+
+
+def check_git(path: str, files: dict[str, str | None]) -> list[Finding]:
+    """Plan 05: setiap project punya git dengan remote origin di GitHub. Worktree (`.git` berupa file) dilewati."""
+    if ".git" in files:
+        return []
+    saran = "Buat repo GitHub privat lewat task di plan project ini (plan agent-guardrails 05)"
+    if ".git/config" not in files:
+        return [Finding("struktur", path, 0, "project tanpa git", saran, "peringatan")]
+    if not GITHUB_ORIGIN.search(files[".git/config"] or ""):
+        return [Finding("struktur", path, 0, "project tanpa remote GitHub", saran, "peringatan")]
+    return []
 
 
 def check_readme_status(path: str, readme: str) -> list[Finding]:
