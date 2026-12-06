@@ -1,40 +1,57 @@
 # agent-guardrails
 
-Cek otomatis untuk aturan di `~/.claude/CLAUDE.md`. Cek jalan lewat hook Claude Code setiap kali agen mengedit file,
-dan pelanggaran dikembalikan ke agen sebagai pesan yang harus diperbaiki.
+Automatic checks for the rules in my `~/.claude/CLAUDE.md`. The checks run as Claude Code hooks every time an agent
+edits a file or runs a shell command, and every violation goes back to the agent as a message it has to fix before it
+continues.
 
-Plan: [`Plan/agent-guardrails/01-rencana-awal.md`](../../Plan/agent-guardrails/01-rencana-awal.md)
+The rules are those of my own workspace, so the check messages are in Indonesian and some checks assume its folder
+layout (`Project/Plan/<project>/` for plans, `Project/Project/<project>/` for code). The plans for this repo live in
+that workspace under `Project/Plan/agent-guardrails/`.
 
-## Struktur
+## What it checks
+
+| Check | When | What it catches |
+|---|---|---|
+| `emoji`, `dash`, `ai_words` | after Edit/Write | Emoji, dashes used as punctuation in Markdown prose, and stock AI phrasing |
+| `doc_language` | after Edit/Write | README and `docs/` files written in Indonesian instead of English |
+| layout and structure | after Edit/Write | Projects without a plan folder, non kebab-case names, missing README, `.gitignore`, `pyproject.toml`, or GitHub remote |
+| plans | after Edit/Write | Task files that do not follow the template, `_index.md` out of sync, more than three active master plans |
+| "mulai" gate | before Edit/Write | Writes to a project's code while none of its tasks is in status `dikerjakan` (work starts only after the user says "mulai") |
+| shell command | before Bash/PowerShell | Commands that kill processes by program name instead of by PID or port owner |
+| Stop | end of a turn | A reminder when the turn changed a project whose `dikerjakan` task still has an empty Hasil section |
+
+Exceptions go in a `[abaikan]` table in `guardrails.toml` at a project root, with the reason in a comment.
+
+## Structure
 
 ```
 src/guardrails/
-├── checks/      fungsi cek murni (command.py: cek perintah shell)
-├── report.py    format pesan
+├── checks/      pure check functions (no I/O)
+├── report.py    message format
 ├── cli.py       guard check <path...>
-├── turn.py      project yang diubah satu giliran, dibaca dari transkrip (untuk hook Stop)
-└── hooks.py     guard-hook pre/post/stop, dipanggil Claude Code
+├── turn.py      projects changed in one turn, read from the transcript (Stop hook)
+└── hooks.py     guard-hook pre/post/stop, called by Claude Code
 tests/
 tools/
+└── install-hooks.py   adds the hook entries to ~/.claude/settings.json
 ```
 
 ## Install, run, test
 
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.13.
+
 ```
 uv sync
-uv run guard check <path...>
+uv run python tools/install-hooks.py   # register the hooks
+uv run guard check <path...>           # run every check on files or folders
 uv run pytest
 ```
 
 ## Status
 
-Dalam pengerjaan: Tahap 1 selesai (22 Nov 2026), hook terpasang di `~/.claude/settings.json` lewat
-`uv run python tools/install-hooks.py`. Tahap 2 selesai (22 Nov 2026): audit workspace turun dari 468 baris
-(`docs/audit-T01-009.txt`) ke 1 (`docs/audit-T02-008.txt`, dash di README bug-hunting yang menunggu task
-bug-hunting). Tahap 3 (verifikasi UI terukur) belum direncanakan per task. Tahap 4 (bahasa dokumentasi, plan 02) selesai
-(30 Nov 2026): Status README menerima `in progress` / `done`, dan cek `bahasa` memberi peringatan untuk README dan `docs/`
-berbahasa Indonesia. Tahap 5 (hook perintah shell, plan 03) selesai (6 Des 2026): perintah Bash dan PowerShell yang
-mematikan proses berdasarkan nama program ditolak sebelum jalan. Tahap 6 (project bergit, plan 05) selesai (6 Des 2026).
-Tahap 7 (WIP dan Stop hook, dari agent-delegate plan 04) selesai (6 Des 2026): peringatan bila plan induk tanpa kata
-status baku atau lebih dari tiga plan induk `aktif`, dan hook `Stop` yang mengingatkan sekali per giliran bila giliran
-itu mengubah project yang masih punya task `dikerjakan` dengan Hasil kosong.
+In progress. Stages 1, 2, 4, 5, 6 and 7 are done: text, layout, plan, "mulai" gate, shell command, and Stop checks.
+Stage 3 (measurable UI checks) is deferred.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
