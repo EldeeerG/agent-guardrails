@@ -1,10 +1,11 @@
 """Dipanggil Claude Code. `guard-hook post`: cek file yang baru diedit. `guard-hook pre`: gerbang "mulai" dan cek
-perintah shell."""
+perintah shell. `guard-hook stop`: pengingat Hasil task saat giliran berakhir."""
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
-from guardrails import cli, report
+from guardrails import cli, report, turn
 from guardrails.checks import command, gate, plans
 from guardrails.core import Finding
 
@@ -59,11 +60,48 @@ def pre(payload: dict, ws: Path = cli.WORKSPACE) -> tuple[int, str, str]:
     return (2, "", message) if message else (0, "", "")
 
 
+def read_jsonl(path: Path) -> list[dict]:
+    """Baris yang belum utuh (transkrip sedang ditulis) dilewati."""
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return out
+
+
+def stop(payload: dict, ws: Path = cli.WORKSPACE) -> tuple[int, str, str]:
+    """Sekali per giliran: bila giliran ini menulis ke Project/Project/<p>/ dan <p> punya task `dikerjakan` dengan
+    Hasil kosong, minta agen mengisi Hasil atau menyebut yang belum selesai. Tulisan subagen ikut dihitung."""
+    transcript = Path(payload.get("transcript_path", ""))
+    if payload.get("stop_hook_active") or not transcript.is_file():
+        return 0, "", ""
+    entries = read_jsonl(transcript)
+    since = turn.prompt_time(entries)
+    if since is None:
+        return 0, "", ""
+    start = datetime.fromisoformat(since).timestamp()
+    for f in transcript.with_suffix("").glob("subagents/*.jsonl"):
+        if f.stat().st_mtime >= start:
+            entries += read_jsonl(f)
+    names = turn.changed_projects(turn.tool_uses(entries, since), ws / "Project" / "Project")
+    open_tasks = [f"{name} {task_id}" for name in sorted(names)
+                  for task_id in plans.open_task_ids({f.name: f.read_text(encoding="utf-8") for f in
+                                                      (ws / "Project" / "Plan" / name / "tasks").glob("*/T*.md")})]
+    if not open_tasks:
+        return 0, "", ""
+    reason = (f"This turn changed project files, and these in-progress tasks have an empty Hasil section: "
+              f"{', '.join(open_tasks)}. Fill in Hasil (what was done, verification results, deviations) for each "
+              "finished task; otherwise tell the user what is still unfinished.")
+    return 0, json.dumps({"decision": "block", "reason": reason}), ""
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     payload = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-    code, out, err = {"post": post, "pre": pre}[sys.argv[1]](payload)
+    code, out, err = {"post": post, "pre": pre, "stop": stop}[sys.argv[1]](payload)
     if out:
         print(out)
     if err:

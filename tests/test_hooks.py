@@ -107,3 +107,15 @@ def test_shell_kill_by_name_is_blocked(tmp_path):
 
 def test_shell_kill_by_pid_passes(tmp_path):
     assert hooks.pre(shell("Stop-Process -Id 42", "PowerShell"), make_ws(tmp_path)) == (0, "", "")
+
+
+def test_master_plan_edit_reports_wip_as_context(tmp_path):
+    ws = make_ws(tmp_path)
+    plan = ws / "Project" / "Plan"
+    (plan / "_template-task.md").write_text("# T\n\n## Hasil\n", encoding="utf-8")
+    for p in ("a", "b", "c", "d"):
+        (plan / p).mkdir(exist_ok=True)
+        (plan / p / "01-x.md").write_text("# X\n\nStatus: aktif.\n", encoding="utf-8")
+    code, out, err = hooks.post(payload(plan / "a" / "01-x.md"), ws)
+    context = json.loads(out)["hookSpecificOutput"]["additionalContext"]
+    assert code == 0 and err == "" and context.count("plan induk aktif") == 1  # hanya file yang diedit

@@ -144,6 +144,10 @@ def plan_findings(paths: list[Path], ws: Path) -> list[Finding]:
         else:
             out.append(Finding("plan", d.as_posix(), 0, "folder tahap tanpa _index.md",
                                "Buat _index.md berisi ID, judul, dependensi, dan status tiap task"))
+    masters = sorted(plan_dir.glob("*/[0-9][0-9]-*.md"))
+    if any(f == p or p in f.parents for f in masters for p in paths):
+        out += plans.wip_findings({f.as_posix(): plans.plan_status_word(f.read_text(encoding="utf-8"))
+                                   for f in masters})
     return out
 
 

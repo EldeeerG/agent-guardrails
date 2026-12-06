@@ -105,3 +105,45 @@ def test_status_with_note():
     ]
     index = "| T01-001 | [A](T01-001-a.md) | tidak ada | dikerjakan |\n"
     assert plans.check_index("i", index, {"T01-001-a.md": "dikerjakan (menunggu review user)"}) == []
+
+
+def test_plan_status_word():
+    assert plans.plan_status_word("# A\n\nStatus: aktif. ditulis 6 Des\n") == "aktif"
+    assert plans.plan_status_word("# A\n\n> Status: **selesai.** x\n") == "selesai"
+    assert plans.plan_status_word("# A\n\nStatus: draf, menunggu review\n") is None
+    assert plans.plan_status_word("# A\n\nTanpa baris status\n") is None
+
+
+def test_wip_findings():
+    three = {"a/01.md": "aktif", "b/01.md": "aktif", "c/01.md": "aktif", "d/01.md": "ditunda"}
+    assert plans.wip_findings(three) == []
+    four = three | {"d/01.md": "aktif"}
+    found = plans.wip_findings(four)
+    assert {f.path for f in found} == set(four) and {f.tingkat for f in found} == {"peringatan"}
+    assert {f.pesan for f in found} == {"4 plan induk aktif, batas 3"}
+    assert msgs(plans.wip_findings({"a/01.md": None, "b/01.md": "selesai"})) == ["plan induk tanpa kata status baku"]
+
+
+def test_wip_on_disk_only_when_master_plan_is_covered(tmp_path):
+    ws = tmp_path
+    plan = ws / "Project" / "Plan"
+    plan.mkdir(parents=True)
+    (plan / "_template-task.md").write_text(TEMPLATE, encoding="utf-8")
+    for p in "abcd":
+        (plan / p).mkdir()
+        (plan / p / "01-x.md").write_text("# X\n\nStatus: aktif.\n", encoding="utf-8")
+    assert msgs(cli.plan_findings([plan / "a" / "01-x.md"], ws)) == ["4 plan induk aktif, batas 3"] * 4
+    assert len(cli.plan_findings([ws], ws)) == 4
+    (plan / "d" / "01-x.md").write_text("# X\n\nStatus: ditunda.\n", encoding="utf-8")
+    assert cli.plan_findings([plan], ws) == []
+    stage = plan / "a" / "tasks" / "tahap-1-x"
+    stage.mkdir(parents=True)
+    (stage / "_index.md").write_text("", encoding="utf-8")
+    (plan / "d" / "01-x.md").write_text("# X\n\nStatus: aktif.\n", encoding="utf-8")
+    assert cli.plan_findings([stage], ws) == []  # folder tahap saja: WIP tidak dihitung
+
+
+def test_open_task_ids():
+    texts = {"T01-001-a.md": task("dikerjakan"), "T01-002-b.md": task("dikerjakan", "sudah"),
+             "T01-003-c.md": task("belum"), "T01-004-d.md": task("dikerjakan (menunggu review user)")}
+    assert plans.open_task_ids(texts) == ["T01-001", "T01-004"]

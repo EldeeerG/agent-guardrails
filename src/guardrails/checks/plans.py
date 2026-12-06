@@ -7,6 +7,9 @@ TASK_NAME = re.compile(r"^T\d{2}-\d{3}-[a-z0-9]+(-[a-z0-9]+)*\.md$")
 STATUS_VALUES = ("belum", "dikerjakan", "selesai", "dibatalkan")
 ROW = re.compile(r"^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$")
 STATUS = re.compile(r"^(\S+)(?: \(.+\))?$")
+MASTER_STATUS_VALUES = ("aktif", "ditunda", "selesai", "digantikan")
+MASTER_STATUS = re.compile(r"^>?\s*Status:\s*\**(\w+)", re.M)
+WIP_LIMIT = 3
 
 
 def base_status(value: str) -> str:
@@ -83,3 +86,27 @@ def check_index(path: str, index: str, statuses: dict[str, str]) -> list[Finding
     for name in sorted(set(statuses) - listed):
         out.append(Finding("plan", path, 0, f"{name} tidak tercantum di indeks", "Tambahkan barisnya ke _index.md"))
     return out
+
+
+def plan_status_word(text: str) -> str | None:
+    """Kata baku di baris `Status:` pertama plan induk, atau None bila tidak ada."""
+    m = MASTER_STATUS.search(text)
+    return m.group(1) if m and m.group(1) in MASTER_STATUS_VALUES else None
+
+
+def wip_findings(statuses: dict[str, str | None]) -> list[Finding]:
+    """`statuses`: path plan induk -> hasil `plan_status_word`. Semua temuan berupa peringatan."""
+    out = [Finding("plan", path, 0, "plan induk tanpa kata status baku",
+                   f"Awali baris Status dengan salah satu: {' / '.join(MASTER_STATUS_VALUES)}", "peringatan")
+           for path, word in statuses.items() if word is None]
+    active = sorted(path for path, word in statuses.items() if word == "aktif")
+    if len(active) > WIP_LIMIT:
+        out += [Finding("plan", path, 0, f"{len(active)} plan induk aktif, batas {WIP_LIMIT}",
+                        "Ubah plan yang tidak sedang dikerjakan jadi ditunda", "peringatan") for path in active]
+    return out
+
+
+def open_task_ids(texts: dict[str, str]) -> list[str]:
+    """`texts`: nama file task -> isi. ID task berstatus dikerjakan dengan bagian Hasil kosong."""
+    return sorted(name[:7] for name, text in texts.items()
+                  if base_status(table(text).get("Status", "")) == "dikerjakan" and not section(text, "Hasil"))

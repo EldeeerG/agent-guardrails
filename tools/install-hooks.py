@@ -14,6 +14,7 @@ ENTRIES = [  # (event, matcher, guard-hook mode)
     ("PreToolUse", "Edit|Write|MultiEdit", "pre"),
     ("PreToolUse", "Bash|PowerShell", "pre"),
     ("PostToolUse", "Edit|Write|MultiEdit", "post"),
+    ("Stop", "", "stop"),  # Stop tidak memakai matcher; "" cocok dengan semua
 ]
 
 
