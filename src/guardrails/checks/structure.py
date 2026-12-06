@@ -73,6 +73,11 @@ def check_project(path: str, files: dict[str, str | None]) -> list[Finding]:
         if ".env.example" not in files:
             out.append(Finding("struktur", path, 0, "ada .env tanpa .env.example",
                                "Buat .env.example berisi nama variabel tanpa nilai rahasia"))
+    # Per-user agent settings: "Don't ask again" stores whole commands here, secrets included.
+    for local in (".claude/settings.local.json", "CLAUDE.local.md"):
+        if local in files and not gitignore_match(local, gitignore_patterns(gitignore or "")):
+            out.append(Finding("struktur", f"{path}/{local}", 0, f"{local} tidak di-gitignore",
+                               f"Tambahkan {local} ke .gitignore"))
     if any(f.endswith(".py") for f in files) and "pyproject.toml" not in files:
         out.append(Finding("struktur", path, 0, "ada file Python tanpa pyproject.toml",
                            "Pakai uv: jalankan uv init dan kelola dependensi di pyproject.toml"))

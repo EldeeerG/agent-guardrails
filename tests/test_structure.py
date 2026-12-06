@@ -42,6 +42,17 @@ def test_project_violations():
     ]
 
 
+def test_agent_local_settings_must_be_ignored():
+    base = {"README.md": GOOD_README, ".git/config": GITHUB_CONFIG,
+            ".claude/settings.local.json": None, "CLAUDE.local.md": None}
+    assert msgs(check_project("p", {**base, ".gitignore": "data/\n"})) == [
+        ".claude/settings.local.json tidak di-gitignore",
+        "CLAUDE.local.md tidak di-gitignore",
+    ]
+    assert check_project("p", {**base, ".gitignore": ".claude/\nCLAUDE.local.md\n"}) == []
+    assert check_project("p", {**base, ".gitignore": "settings.local.json\n*.local.md\n"}) == []
+
+
 def test_readme_status():
     assert check_readme_status("r", GOOD_README) == []
     assert check_readme_status("r", "## Status\n\nskeleton\n") == []
