@@ -75,7 +75,7 @@ def gate_ws(tmp_path, status):
 def test_gate_blocks_without_task_in_progress(tmp_path):
     ws = gate_ws(tmp_path, "belum")
     code, _, err = hooks.pre(payload(ws / "Project" / "Project" / "a" / "x.py"), ws)
-    assert code == 2 and err.startswith("gerbang-mulai: belum ada task berstatus dikerjakan untuk a.")
+    assert code == 2 and err.startswith("gerbang-persetujuan: belum ada task berstatus dikerjakan untuk a.")
 
 
 def test_gate_allows_with_task_in_progress(tmp_path):

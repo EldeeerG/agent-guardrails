@@ -16,7 +16,7 @@ that workspace under `Project/Plan/agent-guardrails/`.
 | `doc_language` | after Edit/Write | README and `docs/` files written in Indonesian instead of English |
 | layout and structure | after Edit/Write | Projects without a plan folder, non kebab-case names, missing README, `.gitignore`, `pyproject.toml`, or GitHub remote |
 | plans | after Edit/Write | Task files that do not follow the template, `_index.md` out of sync, more than three active master plans |
-| "mulai" gate | before Edit/Write | Writes to a project's code while none of its tasks is in status `dikerjakan` (work starts only after the user says "mulai") |
+| approval gate | before Edit/Write | Writes to a project's code while none of its tasks is in status `dikerjakan` (a task starts once the user approves its stage, or right away for a small reversible fix) |
 | shell command | before Bash/PowerShell | Commands that kill processes by program name instead of by PID or port owner |
 | Stop | end of a turn | A reminder when the turn changed a project whose `dikerjakan` task still has an empty Hasil section |
 
@@ -49,7 +49,8 @@ uv run pytest
 
 ## Status
 
-In progress. Stages 1, 2, 4, 5, 6 and 7 are done: text, layout, plan, "mulai" gate, shell command, and Stop checks.
+In progress. Stages 1, 2, 4, 5, 6, 7 and 8 are done: text, layout, plan, approval gate, shell command, and Stop
+checks.
 Stage 3 (measurable UI checks) is deferred.
 
 ## License

@@ -1,5 +1,5 @@
-"""Dipanggil Claude Code. `guard-hook post`: cek file yang baru diedit. `guard-hook pre`: gerbang "mulai" dan cek
-perintah shell. `guard-hook stop`: pengingat Hasil task saat giliran berakhir."""
+"""Dipanggil Claude Code. `guard-hook post`: cek file yang baru diedit. `guard-hook pre`: gerbang persetujuan dan
+cek perintah shell. `guard-hook stop`: pengingat Hasil task saat giliran berakhir."""
 import json
 import sys
 from datetime import datetime
@@ -43,7 +43,7 @@ def post(payload: dict, ws: Path = cli.WORKSPACE) -> tuple[int, str, str]:
 
 
 def pre(payload: dict, ws: Path = cli.WORKSPACE) -> tuple[int, str, str]:
-    """Perintah shell: tolak kill berdasarkan nama. Edit/Write: gerbang "mulai" untuk Project/Project/<p>/."""
+    """Perintah shell: tolak kill berdasarkan nama. Edit/Write: gerbang persetujuan untuk Project/Project/<p>/."""
     command_text = payload.get("tool_input", {}).get("command")
     if command_text:
         findings = command.kill_by_name(command_text)
