@@ -108,3 +108,8 @@ def test_project_git_and_github():
     other_host = GITHUB_CONFIG.replace("github.com", "gitlab.com")
     assert msgs(check_project("p", {**base, ".git/config": other_host})) == ["project tanpa remote GitHub"]
     assert msgs(check_project("p", {**base, ".git/config": "[core]\n\tbare = false\n"})) == ["project tanpa remote GitHub"]
+
+
+def test_both_task_templates_allowed_in_plan_root():
+    w = Layout("ws", ["CLAUDE.md"], ["_template-task.md", "_template-task-id.md"], ["a-b"], ["a-b"])
+    assert check_layout(w) == []

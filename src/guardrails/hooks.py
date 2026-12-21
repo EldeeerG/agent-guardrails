@@ -72,8 +72,9 @@ def read_jsonl(path: Path) -> list[dict]:
 
 
 def stop(payload: dict, ws: Path = cli.WORKSPACE) -> tuple[int, str, str]:
-    """Sekali per giliran: bila giliran ini menulis ke Project/Project/<p>/ dan <p> punya task `dikerjakan` dengan
-    Hasil kosong, minta agen mengisi Hasil atau menyebut yang belum selesai. Tulisan subagen ikut dihitung."""
+    """Sekali per giliran: bila giliran ini menulis ke Project/Project/<p>/ dan <p> punya task `dikerjakan` atau
+    `doing` dengan Hasil/Result kosong, minta agen mengisi Hasil atau menyebut yang belum selesai. Tulisan subagen
+    ikut dihitung."""
     transcript = Path(payload.get("transcript_path", ""))
     if payload.get("stop_hook_active") or not transcript.is_file():
         return 0, "", ""
@@ -91,9 +92,9 @@ def stop(payload: dict, ws: Path = cli.WORKSPACE) -> tuple[int, str, str]:
                                                       (ws / "Project" / "Plan" / name / "tasks").glob("*/T*.md")})]
     if not open_tasks:
         return 0, "", ""
-    reason = (f"This turn changed project files, and these in-progress tasks have an empty Hasil section: "
-              f"{', '.join(open_tasks)}. Fill in Hasil (what was done, verification results, deviations) for each "
-              "finished task; otherwise tell the user what is still unfinished.")
+    reason = (f"This turn changed project files, and these in-progress tasks have an empty Hasil or Result "
+              f"section: {', '.join(open_tasks)}. Fill in Hasil or Result (what was done, verification results, "
+              "deviations) for each finished task; otherwise tell the user what is still unfinished.")
     return 0, json.dumps({"decision": "block", "reason": reason}), ""
 
 

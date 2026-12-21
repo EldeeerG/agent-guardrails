@@ -110,3 +110,15 @@ def test_stop_counts_subagent_writes(tmp_path):
                      [{**prompt(T1), "isSidechain": True}, call(T2, "Edit", file_path=str(ws / "Project/Project/a/x.py"))],
                      "agent-1.jsonl")
     assert json.loads(run_stop(ws, t)[1])["decision"] == "block"
+
+
+def test_stop_reads_english_doing_task_and_result(tmp_path):
+    ws = make_ws(tmp_path, status="done", hasil="ok")
+    stage = ws / "Project" / "Plan" / "a" / "tasks" / "stage-8-y"
+    stage.mkdir()
+    english = "# T08-001: B\n\n| Item | Value |\n|---|---|\n| Stage | 8: y |\n| Status | doing |\n\n## Result\n{}\n"
+    (stage / "T08-001-b.md").write_text(english.format(""), encoding="utf-8")
+    t = write_transcript(tmp_path, [prompt(T1), call(T2, "Write", file_path=str(ws / "Project/Project/a/x.py"))])
+    assert "a T08-001" in json.loads(run_stop(ws, t)[1])["reason"]
+    (stage / "T08-001-b.md").write_text(english.format("Finished."), encoding="utf-8")
+    assert run_stop(ws, t) == (0, "", "")

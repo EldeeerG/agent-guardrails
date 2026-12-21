@@ -94,7 +94,7 @@ def doc_language(path: str, isi: str) -> list[Finding]:
     if len(words) < ID_MIN_WORDS or hits / len(words) < ID_MIN_RATIO:
         return []
     return [Finding("bahasa", path, 0, "dokumentasi project berbahasa Indonesia",
-                    "Tulis README dan docs/ dalam bahasa Inggris (aturan 30 Nov 2026); plan tetap bahasa Indonesia",
+                    "Tulis README dan docs/ dalam bahasa Inggris (aturan 30 Nov 2026)",
                     "peringatan")]
 
 

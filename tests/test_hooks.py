@@ -75,7 +75,7 @@ def gate_ws(tmp_path, status):
 def test_gate_blocks_without_task_in_progress(tmp_path):
     ws = gate_ws(tmp_path, "belum")
     code, _, err = hooks.pre(payload(ws / "Project" / "Project" / "a" / "x.py"), ws)
-    assert code == 2 and err.startswith("gerbang-persetujuan: belum ada task berstatus dikerjakan untuk a.")
+    assert code == 2 and err.startswith("gerbang-persetujuan: belum ada task berstatus dikerjakan atau doing untuk a.")
 
 
 def test_gate_allows_with_task_in_progress(tmp_path):
@@ -119,3 +119,13 @@ def test_master_plan_edit_reports_wip_as_context(tmp_path):
     code, out, err = hooks.post(payload(plan / "a" / "01-x.md"), ws)
     context = json.loads(out)["hookSpecificOutput"]["additionalContext"]
     assert code == 0 and err == "" and context.count("plan induk aktif") == 1  # hanya file yang diedit
+
+
+def test_gate_allows_english_doing_task_in_stage_folder(tmp_path):
+    ws = gate_ws(tmp_path, "todo")
+    stage = ws / "Project" / "Plan" / "a" / "tasks" / "stage-2-y"
+    stage.mkdir()
+    target = payload(ws / "Project" / "Project" / "a" / "x.py")
+    assert hooks.pre(target, ws)[0] == 2
+    (stage / "T02-001-y.md").write_text("| Item | Value |\n|---|---|\n| Status | doing |\n", encoding="utf-8")
+    assert hooks.pre(target, ws) == (0, "", "")

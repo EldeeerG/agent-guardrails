@@ -4,10 +4,24 @@ from guardrails.core import Finding
 
 TASK_ID = re.compile(r"^T\d{2}-\d{3}$")
 TASK_NAME = re.compile(r"^T\d{2}-\d{3}-[a-z0-9]+(-[a-z0-9]+)*\.md$")
-STATUS_VALUES = ("belum", "dikerjakan", "selesai", "dibatalkan")
+# Kata status per bahasa (plan 07, Keputusan 3, 4, 6). Plan lama berbahasa Indonesia, plan baru berbahasa Inggris.
+STATUS_BY_LANG = {"id": ("belum", "dikerjakan", "selesai", "dibatalkan"),
+                  "en": ("todo", "doing", "done", "cancelled")}
+IN_PROGRESS = ("dikerjakan", "doing")
+DONE = ("selesai", "done")
+RESULT_SECTIONS = ("Hasil", "Result")
+TEMPLATE_NAMES = {"en": "_template-task.md", "id": "_template-task-id.md"}
+# Penanda bahasa sebuah task: kunci tabel dan heading dari template masing-masing bahasa.
+MARKERS = {"id": {"Tahap", "Dependensi", "Estimasi", "Tujuan", "Konteks", "Langkah", "Verifikasi", "Di luar scope",
+                  "Hasil"},
+           "en": {"Stage", "Depends on", "Estimate", "Goal", "Context", "Steps", "Verification", "Out of scope",
+                  "Result"}}
 ROW = re.compile(r"^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$")
 STATUS = re.compile(r"^(\S+)(?: \(.+\))?$")
-MASTER_STATUS_VALUES = ("aktif", "ditunda", "selesai", "digantikan")
+MASTER_STATUS_BY_LANG = {"id": ("aktif", "ditunda", "selesai", "digantikan"),
+                         "en": ("active", "paused", "done", "superseded")}
+MASTER_STATUS_VALUES = MASTER_STATUS_BY_LANG["id"] + MASTER_STATUS_BY_LANG["en"]
+MASTER_ACTIVE = ("aktif", "active")
 MASTER_STATUS = re.compile(r"^>?\s*Status:\s*\**(\w+)", re.M)
 WIP_LIMIT = 3
 
@@ -37,32 +51,57 @@ def section(text: str, name: str) -> str:
     return next((p.split("\n", 1)[1].strip() if "\n" in p else "" for p in parts if p.split("\n")[0].strip() == name), "")
 
 
-def check_task(path: str, isi: str, template: str) -> list[Finding]:
+def language(text: str) -> str:
+    """`en` bila tabel task punya baris Stage, selain itu `id`."""
+    return "en" if "Stage" in table(text) else "id"
+
+
+def result(text: str) -> str:
+    """Isi bagian Hasil atau Result."""
+    return next((body for body in (section(text, name) for name in RESULT_SECTIONS) if body), "")
+
+
+def mixed(text: str) -> bool:
+    """True bila task memuat penanda (kunci tabel, heading, kata status) dari kedua bahasa."""
+    found = set(table(text)) | {h for _, h in headings(text)}
+    status = base_status(table(text).get("Status", ""))
+    return all(found & MARKERS[lang] or status in STATUS_BY_LANG[lang] for lang in MARKERS)
+
+
+def check_task(path: str, isi: str, templates: dict[str, str]) -> list[Finding]:
+    """`templates`: bahasa (`id`, `en`) -> isi template. Task dibandingkan dengan template bahasanya; tanpa template
+    bahasa itu, hanya nama file, status, dan Hasil yang dicek."""
     out = []
     name = path.rsplit("/", 1)[-1]
+    lang = language(isi)
+    template = templates.get(lang, "")
     if not TASK_NAME.match(name):
         out.append(Finding("plan", path, 0, "nama file task tidak sesuai pola",
                            "Pakai T<NN>-<NNN>-<slug>.md, slug kebab-case"))
     missing_keys = [k for k in table(template) if k not in table(isi)]
     if missing_keys:
         out.append(Finding("plan", path, 0, f"tabel task tanpa baris {', '.join(missing_keys)}",
-                           "Salin tabel dari _template-task.md"))
+                           f"Salin tabel dari {TEMPLATE_NAMES[lang]}"))
     want = [h for _, h in headings(template)]
     have = [h for _, h in headings(isi)]
     missing = [h for h in want if h not in have]
     if missing:
         out.append(Finding("plan", path, 0, f"bagian {', '.join(missing)} tidak ada",
-                           "Ikuti urutan bagian di _template-task.md"))
+                           f"Ikuti urutan bagian di {TEMPLATE_NAMES[lang]}"))
     elif [h for h in have if h in want] != want:
         out.append(Finding("plan", path, 0, "urutan bagian berbeda dari template",
                            f"Urutkan: {', '.join(want)}"))
     status = table(isi).get("Status", "")
-    if status and base_status(status) not in STATUS_VALUES:
+    if status and base_status(status) not in STATUS_BY_LANG[lang]:
         out.append(Finding("plan", path, 0, f"status {status!r} tidak dikenal",
-                           f"Pakai salah satu: {' / '.join(STATUS_VALUES)}, boleh diikuti (catatan)"))
-    if base_status(status) == "selesai" and "Hasil" in have and not section(isi, "Hasil"):
-        out.append(Finding("plan", path, 0, "task selesai tapi bagian Hasil kosong",
-                           "Isi Hasil: apa yang dikerjakan, hasil verifikasi, penyimpangan dan alasannya"))
+                           f"Pakai salah satu: {' / '.join(STATUS_BY_LANG[lang])}, boleh diikuti (catatan)"))
+    if base_status(status) in DONE and set(RESULT_SECTIONS) & set(have) and not result(isi):
+        out.append(Finding("plan", path, 0, "task selesai tapi bagian Hasil/Result kosong",
+                           "Isi Hasil/Result: apa yang dikerjakan, hasil verifikasi, penyimpangan dan alasannya"))
+    if mixed(isi):
+        out.append(Finding("plan", path, 0, "task mencampur bahasa Indonesia dan Inggris",
+                           "Pakai satu bahasa untuk tabel, heading, dan status: task baru mengikuti "
+                           "_template-task.md (Inggris), task lama _template-task-id.md"))
     return out
 
 
@@ -99,14 +138,15 @@ def wip_findings(statuses: dict[str, str | None]) -> list[Finding]:
     out = [Finding("plan", path, 0, "plan induk tanpa kata status baku",
                    f"Awali baris Status dengan salah satu: {' / '.join(MASTER_STATUS_VALUES)}", "peringatan")
            for path, word in statuses.items() if word is None]
-    active = sorted(path for path, word in statuses.items() if word == "aktif")
+    active = sorted(path for path, word in statuses.items() if word in MASTER_ACTIVE)
     if len(active) > WIP_LIMIT:
         out += [Finding("plan", path, 0, f"{len(active)} plan induk aktif, batas {WIP_LIMIT}",
-                        "Ubah plan yang tidak sedang dikerjakan jadi ditunda", "peringatan") for path in active]
+                        "Ubah plan yang tidak sedang dikerjakan jadi ditunda (paused)", "peringatan")
+                for path in active]
     return out
 
 
 def open_task_ids(texts: dict[str, str]) -> list[str]:
-    """`texts`: nama file task -> isi. ID task berstatus dikerjakan dengan bagian Hasil kosong."""
+    """`texts`: nama file task -> isi. ID task berstatus dikerjakan/doing dengan bagian Hasil/Result kosong."""
     return sorted(name[:7] for name, text in texts.items()
-                  if base_status(table(text).get("Status", "")) == "dikerjakan" and not section(text, "Hasil"))
+                  if base_status(table(text).get("Status", "")) in IN_PROGRESS and not result(text))

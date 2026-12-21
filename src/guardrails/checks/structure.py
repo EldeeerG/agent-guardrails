@@ -36,7 +36,7 @@ def check_layout(w: Layout) -> list[Finding]:
             out.append(Finding("layout", f"{w.root}/{name}", 0, "file lepas di root workspace",
                                "Pindahkan ke folder project di Project/Project/<nama-project>/"))
     for name in w.plan_files:
-        if name != "_template-task.md":
+        if name not in ("_template-task.md", "_template-task-id.md"):
             out.append(Finding("layout", f"{w.root}/Project/Plan/{name}", 0, "file lepas di Project/Plan/",
                                "Pindahkan ke Project/Plan/<nama-project>/"))
     for parent, names in (("Plan", w.plan_dirs), ("Project", w.project_dirs)):

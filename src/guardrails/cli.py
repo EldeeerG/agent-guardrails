@@ -119,10 +119,14 @@ def stage_dirs(p: Path) -> set[Path]:
 
 def plan_findings(paths: list[Path], ws: Path) -> list[Finding]:
     plan_dir = ws / "Project" / "Plan"
-    template_file = plan_dir / "_template-task.md"
-    if not template_file.exists():
+    templates = {}
+    for name in plans.TEMPLATE_NAMES.values():
+        f = plan_dir / name
+        if f.exists():
+            text = f.read_text(encoding="utf-8")
+            templates[plans.language(text)] = text
+    if not templates:
         return []
-    template = template_file.read_text(encoding="utf-8")
     stages = set()
     for p in paths:
         if p == plan_dir or plan_dir in p.parents:
@@ -137,7 +141,7 @@ def plan_findings(paths: list[Path], ws: Path) -> list[Finding]:
                 continue
             text = f.read_text(encoding="utf-8")
             statuses[f.name] = plans.table(text).get("Status", "")
-            out += plans.check_task(f.as_posix(), text, template)
+            out += plans.check_task(f.as_posix(), text, templates)
         index = d / "_index.md"
         if index.exists():
             out += plans.check_index(index.as_posix(), index.read_text(encoding="utf-8"), statuses)
