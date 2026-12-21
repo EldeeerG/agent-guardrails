@@ -8,6 +8,13 @@ KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 LEGACY_NAMES = {"Green Pink"}  # CLAUDE.md: folder lama ber-spasi dibiarkan
 # Folder lama di Coding-Ceria/Project/ di luar Plan/ dan Project/ (agent-guardrails T02-003): dilewati semua cek.
 LEGACY_FOLDERS = {"BI", "Bot", "KRPA", "MyInvestment", "PRW", "SC", "google trends analytics"}
+# Bagian README yang ditambahkan user 21 Dec 2026 (agent-delegate T24-001), dengan isi yang diharapkan.
+README_SECTIONS = {
+    "Runs on": "mesin tempat project jalan, hardware minimum, file model atau data yang dibutuhkan",
+    "Data and backup": "data di luar git, lokasinya, dan cara memulihkannya",
+    "Known limitations": "batas yang sudah diketahui",
+    "Sources and licenses": "kredit dan lisensi untuk kode yang disalin atau diadaptasi, atau none",
+}
 STATUS_VALUES = ("skeleton", "dalam pengerjaan", "selesai", "in progress", "done")
 STATUS_LIST = "skeleton / dalam pengerjaan / selesai (atau in progress / done)"
 GITHUB_ORIGIN = re.compile(r'\[remote "origin"\][^\[]*\burl\s*=\s*\S*github\.com')
@@ -53,16 +60,18 @@ def check_layout(w: Layout) -> list[Finding]:
     return out
 
 
-def check_project(path: str, files: dict[str, str | None]) -> list[Finding]:
+def check_project(path: str, files: dict[str, str | None], skipped: set[str] = frozenset()) -> list[Finding]:
     """`files`: path relatif (posix) semua file project; isi hanya untuk README.md, .gitignore, dan .git/config.
-    `.git` dengan nilai None berarti `.git` berupa file (worktree)."""
+    `.git` dengan nilai None berarti `.git` berupa file (worktree). `skipped`: file yang `[abaikan]` lewati untuk
+    `struktur`; tidak ikut dihitung sebagai file Python (misalnya salinan skill pihak ketiga)."""
     out = []
     readme = files.get("README.md")
     if readme is None:
         out.append(Finding("struktur", path, 0, "tidak ada README.md",
-                           "Buat README berisi tujuan, link plan, struktur, cara install/run/test, dan Status"))
+                           "Buat README berisi tujuan, link plan, struktur, cara install/run/test, "
+                           f"{', '.join(README_SECTIONS)}, dan Status"))
     else:
-        out += check_readme_status(f"{path}/README.md", readme)
+        out += check_readme_status(f"{path}/README.md", readme) + check_readme_sections(f"{path}/README.md", readme)
     gitignore = files.get(".gitignore")
     if gitignore is None:
         out.append(Finding("struktur", path, 0, "tidak ada .gitignore",
@@ -78,7 +87,7 @@ def check_project(path: str, files: dict[str, str | None]) -> list[Finding]:
         if local in files and not gitignore_match(local, gitignore_patterns(gitignore or "")):
             out.append(Finding("struktur", f"{path}/{local}", 0, f"{local} tidak di-gitignore",
                                f"Tambahkan {local} ke .gitignore"))
-    if any(f.endswith(".py") for f in files) and "pyproject.toml" not in files:
+    if any(f.endswith(".py") for f in files.keys() - skipped) and "pyproject.toml" not in files:
         out.append(Finding("struktur", path, 0, "ada file Python tanpa pyproject.toml",
                            "Pakai uv: jalankan uv init dan kelola dependensi di pyproject.toml"))
     return out + check_git(path, files)
@@ -94,6 +103,13 @@ def check_git(path: str, files: dict[str, str | None]) -> list[Finding]:
     if not GITHUB_ORIGIN.search(files[".git/config"] or ""):
         return [Finding("struktur", path, 0, "project tanpa remote GitHub", saran, "peringatan")]
     return []
+
+
+def check_readme_sections(path: str, readme: str) -> list[Finding]:
+    """Bagian baseline README (agent-delegate T24-001): heading level apa pun, huruf besar kecil diabaikan."""
+    have = {m.group(1).strip().lower() for m in re.finditer(r"^#+\s*(.+?)\s*$", readme, re.M)}
+    return [Finding("struktur", path, 0, f"README tanpa bagian {name}", f"Tambahkan heading {name}: {hint}")
+            for name, hint in README_SECTIONS.items() if name.lower() not in have]
 
 
 def check_readme_status(path: str, readme: str) -> list[Finding]:

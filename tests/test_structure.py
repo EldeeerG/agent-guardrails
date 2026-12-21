@@ -1,8 +1,11 @@
 from guardrails import cli
-from guardrails.checks.structure import Layout, check_layout, check_project, check_readme_status
+from guardrails.checks.structure import (Layout, check_layout, check_project, check_readme_sections,
+                                         check_readme_status)
 
 GITHUB_CONFIG = '[core]\n\tbare = false\n[remote "origin"]\n\turl = https://github.com/EldeeerG/p.git\n'
-GOOD_README = "# x\n\n## Status\n\nDalam pengerjaan: tahap 1.\n"
+BASELINE = ("## Runs on\n\nAny laptop.\n\n## Data and backup\n\nNone outside git.\n\n## Known limitations\n\nx\n\n"
+            "## Sources and licenses\n\nnone\n\n")
+GOOD_README = "# x\n\n" + BASELINE + "## Status\n\nDalam pengerjaan: tahap 1.\n"
 
 
 def msgs(findings):
@@ -113,3 +116,35 @@ def test_project_git_and_github():
 def test_both_task_templates_allowed_in_plan_root():
     w = Layout("ws", ["CLAUDE.md"], ["_template-task.md", "_template-task-id.md"], ["a-b"], ["a-b"])
     assert check_layout(w) == []
+
+
+def test_readme_sections():
+    assert check_readme_sections("r", GOOD_README) == []
+    assert msgs(check_readme_sections("r", "# x\n\n## Status\n\nDone.\n")) == [
+        "README tanpa bagian Data and backup",
+        "README tanpa bagian Known limitations",
+        "README tanpa bagian Runs on",
+        "README tanpa bagian Sources and licenses",
+    ]
+    for heading in ("Runs on", "Data and backup", "Known limitations", "Sources and licenses"):
+        missing = GOOD_README.replace(f"## {heading}\n", "")
+        assert msgs(check_readme_sections("r", missing)) == [f"README tanpa bagian {heading}"]
+    any_level = GOOD_README.replace("## Runs on", "### RUNS ON").replace("## Known limitations", "# known limitations")
+    assert check_readme_sections("r", any_level) == []
+    assert "README tanpa bagian Runs on" in msgs(check_project("p", {"README.md": "# x\n\n## Status\n\nDone.\n",
+                                                                    ".gitignore": "", ".git": None}))
+
+
+def test_abaikan_struktur_covers_project_level_file_findings(tmp_path):
+    ws = tmp_path
+    d = ws / "Project" / "Project" / "p"
+    (d / "copied" / "skill").mkdir(parents=True)
+    (d / "README.md").write_text(GOOD_README, encoding="utf-8")
+    (d / ".gitignore").write_text("", encoding="utf-8")
+    (d / "copied" / "skill" / "x.py").write_text("print(1)\n", encoding="utf-8")
+    (ws / "Project" / "Plan" / "p").mkdir(parents=True)
+    assert "ada file Python tanpa pyproject.toml" in msgs(cli.tree_findings([d], ws))
+    (d / "guardrails.toml").write_text('[abaikan]\nstruktur = ["copied/*"]\n', encoding="utf-8")
+    assert "ada file Python tanpa pyproject.toml" not in msgs(cli.tree_findings([d], ws))
+    (d / "guardrails.toml").write_text('[abaikan]\n"*" = ["*"]\n', encoding="utf-8")
+    assert msgs(cli.tree_findings([d], ws)) == ["project tanpa git"]  # README dan .gitignore tetap terbaca

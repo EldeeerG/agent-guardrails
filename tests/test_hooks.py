@@ -2,7 +2,8 @@ import json
 
 from guardrails import hooks
 
-CLEAN_README = "# x\n\n## Status\n\nskeleton\n"
+CLEAN_README = ("# x\n\n## Runs on\n\nx\n\n## Data and backup\n\nx\n\n## Known limitations\n\nx\n\n"
+                "## Sources and licenses\n\nnone\n\n## Status\n\nskeleton\n")
 
 
 def make_ws(tmp_path):

@@ -104,7 +104,9 @@ def tree_findings(paths: list[Path], ws: Path = WORKSPACE) -> list[Finding]:
             projects.add(projects_dir / p.relative_to(projects_dir).parts[0])
     out = structure.check_layout(layout_snapshot(ws))
     for d in sorted(projects):
-        out += structure.check_project(d.as_posix(), project_snapshot(d))
+        files, abaikan = project_snapshot(d), config.load(d)
+        skipped = {rel for rel in files if config.is_skipped(abaikan, "struktur", rel)}
+        out += structure.check_project(d.as_posix(), files, skipped)
     return out + plan_findings(inside, ws)
 
 
