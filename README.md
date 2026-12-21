@@ -47,6 +47,27 @@ uv run guard check <path...>           # run every check on files or folders
 uv run pytest
 ```
 
+## Runs on
+
+- Advan, Windows, with Python 3.13 and uv (`pyproject.toml`).
+- `tools/install-hooks.py` adds the hooks to `~/.claude/settings.json`. The checks assume the workspace at
+  `~/Coding-Ceria` (`src/guardrails/cli.py`).
+
+## Data and backup
+
+Nothing lives outside git except the gitignored scan reports `docs/audit-*.txt` and `.venv`. Restore with `uv sync`
+and `tools/install-hooks.py`.
+
+## Known limitations
+
+- Stage 3 (measurable UI checks) is deferred.
+- Finding messages are in Indonesian and assume the workspace layout in the global CLAUDE.md.
+- The README section check looks for headings only, not for what is under them.
+
+## Sources and licenses
+
+No code copied. Own license: MIT (see License).
+
 ## Status
 
 In progress. Stages 1, 2, 4, 5, 6, 7 and 8 are done: text, layout, plan, approval gate, shell command, and Stop
