@@ -11,6 +11,8 @@ SHELL_WRITE = re.compile(
     r"Add-Content|Out-File|New-Item|Copy-Item|Move-Item|Remove-Item)\b)",
     re.I,
 )
+# Quoted text (grep patterns, arguments) is blanked before searching for SHELL_WRITE.
+QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
 
 
 def is_prompt(entry: dict) -> bool:
@@ -43,6 +45,6 @@ def changed_projects(uses: list[dict], projects: Path) -> set[str]:
             path = Path(args["file_path"]).resolve()
             if projects in path.parents:
                 out.add(path.relative_to(projects).parts[0])
-        elif use.get("name") in SHELL_TOOLS and SHELL_WRITE.search(args.get("command", "")):
+        elif use.get("name") in SHELL_TOOLS and SHELL_WRITE.search(QUOTED.sub("''", args.get("command", ""))):
             out |= set(PROJECT_PATH.findall(args["command"]))
     return out

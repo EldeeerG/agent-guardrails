@@ -43,6 +43,9 @@ def test_tool_uses_only_from_this_turn():
     ("ls Project/Project/a > /dev/null", set()),
     ("ls Project/Project/a >> /dev/null", set()),
     ("cat Project/Project/a/f.py | python -c 'x'", set()),
+    ('cd Project/Project/a && grep -n "tmpdir\\|unlink\\|rm(" f.js', set()),
+    ("grep -n 'x > y' Project/Project/a/f.py", set()),
+    ('rm "Project/Project/a/f.py"', {"a"}),
 ])
 def test_shell_writes(command, changed):
     assert turn.changed_projects([{"name": "Bash", "input": {"command": command}}], Path("/ws/Project/Project")) == changed
