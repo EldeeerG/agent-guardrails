@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>guard ui calibration</title>
+<style>
+  body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: #f4f4f2; color: #2a2a2a;
+         font: 16px/1.5 system-ui, sans-serif; position: relative; }
+  body.dark { background: #161616; color: #c8c8c8; }
+  body.blue { background: #2b5fc7; color: #fff; }
+  div, button, h1, p { position: absolute; margin: 0; box-sizing: border-box; }
+  button { border: 0; border-radius: 8px; font: 600 16px system-ui, sans-serif; }
+  h1 { font-size: 40px; }
+  .accent { background: #2257d6; color: #fff; }
+  .hot { background: #d6452a; color: #fff; }
+  .ghost { background: none; border: 1px solid #b5b5b5; color: inherit; }
+</style>
+<body>
+<script>
+  const el = (tag, x, y, w, h, text = "", cls = "", css = "") =>
+    `<${tag} class="${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${text}</${tag}>`;
+  const focus = (html) => html.replace(/^<(\w+)/, '<$1 id="focus"');
+  const words = "Every order is packed by hand and leaves the workshop within two working days. ".repeat(3);
+  const copy = el("h1", 140, 160, 700, 60, "Notebooks that lie flat") + el("p", 140, 250, 520, 120, words);
+  const button = (x, y, w, h, cls, text = "Order now") => el("button", x, y, w, h, text, cls);
+  const art = "background:linear-gradient(135deg,#1c2c3c,#c2703d 55%,#20140f)";
+  const player = (bg) => focus(el("div", 100, 150, 500, 500, "", "", art)) +
+    el("h1", 690, 260, 500, 60, "Night Drive") + el("p", 690, 340, 450, 30, "The Lanterns") +
+    el("div", 690, 430, 450, 4, "", "", `background:${bg}`);
+  const cards = (all, cls) => [0, 1, 2].map((i) => {
+    const b = button(170 + i * 340, 520, 220, 52, all || i === 1 ? cls : "ghost", "Choose");
+    return el("p", 150 + i * 340, 300, 260, 180, words) + (i === 1 ? focus(b) : b);
+  }).join("");
+  const cases = {
+    // Expected to pass: one thing stands out.
+    "pass-button": ["", copy + focus(button(140, 420, 200, 56, "accent"))],
+    "pass-dark": ["dark", copy + focus(button(140, 420, 200, 56, "accent"))],
+    "pass-ghost": ["", copy + focus(button(140, 420, 200, 56, "accent")) + button(360, 420, 160, 56, "ghost", "Read more")],
+    "pass-cards": ["", cards(false, "accent")],
+    "pass-player": ["", player("#c4c4c2")],
+    "pass-player-dark": ["dark", player("#444")],
+    // Expected to fail: something competes with the focus, or the background is loud.
+    "fail-twin": ["", copy + focus(button(140, 420, 200, 56, "accent")) + button(920, 420, 200, 56, "accent")],
+    "fail-twin-hot": ["", copy + focus(button(140, 420, 200, 56, "accent")) + button(920, 140, 200, 56, "hot")],
+    "fail-smaller-rival": ["", copy + focus(button(140, 420, 200, 56, "accent")) + button(920, 620, 160, 48, "accent")],
+    "fail-cards": ["", cards(true, "accent")],
+    "fail-banner": ["", copy + focus(button(140, 420, 200, 56, "accent")) + el("div", 0, 0, 1280, 120, "", "hot")],
+    "fail-player-rival": ["", player("#c4c4c2") + button(690, 520, 300, 110, "", "Subscribe", ) +
+      el("div", 690, 520, 300, 110, "", "", "background:#111")],
+    "fail-blue-background": ["blue", copy + focus(button(140, 420, 200, 56, "", "Order now"))],
+  };
+  const [theme, html] = cases[location.hash.slice(1)] ?? ["", Object.keys(cases).join(" ")];
+  document.body.className = theme;
+  document.body.innerHTML = html;
+</script>
+</body>
+</html>

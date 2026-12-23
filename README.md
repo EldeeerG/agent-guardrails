@@ -26,6 +26,27 @@ edits are gated and then checked (findings are appended to the tool result), she
 tasks are checked, and the Stop reminder applies. It does not see files written by a shell command, and `agy` lets a
 call through when the hook times out or `uv` cannot start.
 
+## Measuring a screenshot
+
+`guard ui` checks the color and composition rules on a screenshot of a running app. It is a command, not a hook.
+
+```
+uv run guard ui <screenshot.png> --fokus <x,y,w,h>
+```
+
+`--fokus` is the box of the one thing the screen is about, in screenshot pixels, for example from
+`getBoundingClientRect` (scale it if the device pixel ratio is not 1). Skip screens without a single focus, such as
+lists and settings.
+
+| Measure | Passes when |
+|---|---|
+| Squint test: the screenshot is shrunk and blurred, leaving large light-dark differences | the strongest contrast is in the focus box, and the box scores at least 1.4 times the strongest area outside it |
+| Background: mean HSV saturation outside the focus box | under 0.15 |
+| Accent: pixels outside the focus box with saturation above 0.45 and brightness above 0.5 | at most 10% |
+
+Exit code 0 means pass, 1 means fail, 2 means the screenshot or the box could not be read. The blur sizes and the
+factor 1.4 were set on the screenshots in `tests/fixtures/ui/`.
+
 Exceptions go in a `[abaikan]` table in `guardrails.toml` at a project root, with the reason in a comment.
 
 ## Structure
@@ -33,8 +54,9 @@ Exceptions go in a `[abaikan]` table in `guardrails.toml` at a project root, wit
 ```
 src/guardrails/
 ├── checks/      pure check functions (no I/O)
+├── ui/          screenshot measurements for guard ui (needs Pillow, never loaded by the hooks)
 ├── report.py    message format
-├── cli.py       guard check <path...>
+├── cli.py       guard check <path...>, guard ui <screenshot>
 ├── turn.py      projects changed in one turn, read from the transcript (Stop hook)
 ├── hooks.py     guard-hook pre/post/stop, called by Claude Code
 └── agy.py       the same checks for Antigravity CLI
@@ -69,7 +91,10 @@ and `tools/install-hooks.py`.
 
 ## Known limitations
 
-- Stage 3 (measurable UI checks) is deferred.
+- `guard ui` judges light-dark contrast only: two areas of different hue but equal brightness look alike to it.
+- Anything within about 7% of the screenshot width of the focus box counts as part of the focus.
+- HSV saturation is high for very dark tinted colors, so a navy background fails the saturation limit.
+- `guard ui` does not check the limit of two focus points on one reading line.
 - Finding messages are in Indonesian and assume the workspace layout in the global CLAUDE.md.
 - The README section check looks for headings only, not for what is under them.
 
@@ -79,9 +104,8 @@ No code copied. Own license: MIT (see License).
 
 ## Status
 
-In progress. Stages 1, 2, 4, 5, 6, 7 and 8 are done: text, layout, plan, approval gate, shell command, and Stop
-checks.
-Stage 3 (measurable UI checks) is deferred.
+In progress. Stages 1 to 8 are done: text, layout, plan, approval gate, shell command, Stop checks, and the
+screenshot measurements (stage 3).
 
 ## License
 

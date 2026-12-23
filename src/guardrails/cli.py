@@ -177,12 +177,48 @@ def check_paths(paths: list[Path], ws: Path = WORKSPACE) -> list[Finding]:
     return [finding for f in files for finding in check_file(f)] + tree_findings(paths, ws)
 
 
+def focus_box(text: str) -> tuple[int, int, int, int]:
+    """`x,y,w,h`; fractions are rounded, as getBoundingClientRect returns them."""
+    try:
+        x, y, w, h = (float(n) for n in text.split(","))
+        return round(x), round(y), round(w), round(h)
+    except (ValueError, OverflowError):
+        raise argparse.ArgumentTypeError(f"expected x,y,w,h, got {text!r}") from None
+
+
+def ui(screenshot: Path, box: tuple[int, int, int, int]) -> int:
+    from PIL import Image  # imported here so the hooks do not pay for Pillow
+
+    from guardrails.ui import measure
+
+    try:
+        with Image.open(screenshot) as image:
+            r = measure.measure(image, box)
+    except (OSError, ValueError) as e:
+        print(f"guard ui: {e}", file=sys.stderr)
+        return 2
+    print(f"squint: peak {'inside' if r.peak_in_focus else 'outside'} the focus box, ratio {r.ratio:.2f} "
+          f"(min {measure.MIN_RATIO})")
+    print(f"background saturation: {r.background_saturation:.2f} (under {measure.MAX_BACKGROUND_SATURATION})")
+    print(f"accent outside focus: {r.accent_percent:.1f}% (max {measure.MAX_ACCENT_PERCENT}%)")
+    for failure in r.failures:
+        print(f"- {failure}")
+    print("PASS" if r.passed else "FAIL")
+    return 0 if r.passed else 1
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="guard")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check").add_argument("paths", nargs="+", type=Path)
+    ui_parser = sub.add_parser("ui", help="measure a screenshot: squint test, 60-30-10")
+    ui_parser.add_argument("screenshot", type=Path)
+    ui_parser.add_argument("--fokus", required=True, type=focus_box, metavar="x,y,w,h",
+                           help="the screen's focus target, in screenshot pixels")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
+    if args.cmd == "ui":
+        sys.exit(ui(args.screenshot, args.fokus))
     findings = check_paths(args.paths)
     if findings:
         print(report.format(findings))
