@@ -105,16 +105,21 @@ def stop(payload: dict, ws: Path = cli.WORKSPACE) -> tuple[int, str, str]:
     for f in transcript.with_suffix("").glob("subagents/*.jsonl"):
         if f.stat().st_mtime >= start:
             entries += read_jsonl(f)
-    names = turn.changed_projects(turn.tool_uses(entries, since), ws / "Project" / "Project")
+    reason = stop_reason(turn.tool_uses(entries, since), ws)
+    return (0, json.dumps({"decision": "block", "reason": reason}), "") if reason else (0, "", "")
+
+
+def stop_reason(uses: list[dict], ws: Path) -> str | None:
+    """The reminder for a turn that ran these tool calls, or None."""
+    names = turn.changed_projects(uses, ws / "Project" / "Project")
     open_tasks = [f"{name} {task_id}" for name in sorted(names)
                   for task_id in plans.open_task_ids({f.name: f.read_text(encoding="utf-8") for f in
                                                       (ws / "Project" / "Plan" / name / "tasks").glob("*/T*.md")})]
     if not open_tasks:
-        return 0, "", ""
-    reason = (f"This turn changed project files, and these in-progress tasks have an empty Hasil or Result "
-              f"section: {', '.join(open_tasks)}. Fill in Hasil or Result (what was done, verification results, "
-              "deviations) for each finished task; otherwise tell the user what is still unfinished.")
-    return 0, json.dumps({"decision": "block", "reason": reason}), ""
+        return None
+    return (f"This turn changed project files, and these in-progress tasks have an empty Hasil or Result "
+            f"section: {', '.join(open_tasks)}. Fill in Hasil or Result (what was done, verification results, "
+            "deviations) for each finished task; otherwise tell the user what is still unfinished.")
 
 
 def main() -> None:

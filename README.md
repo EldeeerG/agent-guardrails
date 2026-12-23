@@ -21,6 +21,11 @@ that workspace under `Project/Plan/agent-guardrails/`.
 | shell command | before Bash/PowerShell | Asks the user before a delete outside temp folders, or a `git push` whose unpushed commits hold a key, a token, or `.env` (needs `gitleaks`) |
 | Stop | end of a turn | A reminder when the turn changed a project whose `dikerjakan` task still has an empty Hasil section |
 
+Antigravity CLI (`agy`) runs the same checks through `agy.py`, only for work inside `~/Coding-Ceria`: writes and
+edits are gated and then checked (findings are appended to the tool result), shell commands and input sent to running
+tasks are checked, and the Stop reminder applies. It does not see files written by a shell command, and `agy` lets a
+call through when the hook times out or `uv` cannot start.
+
 Exceptions go in a `[abaikan]` table in `guardrails.toml` at a project root, with the reason in a comment.
 
 ## Structure
@@ -31,10 +36,12 @@ src/guardrails/
 ├── report.py    message format
 ├── cli.py       guard check <path...>
 ├── turn.py      projects changed in one turn, read from the transcript (Stop hook)
-└── hooks.py     guard-hook pre/post/stop, called by Claude Code
+├── hooks.py     guard-hook pre/post/stop, called by Claude Code
+└── agy.py       the same checks for Antigravity CLI
 tests/
 tools/
-└── install-hooks.py   adds the hook entries to ~/.claude/settings.json
+├── install-hooks.py       adds the hook entries to ~/.claude/settings.json
+└── install-agy-hooks.py   adds them to ~/.gemini/config/hooks.json, `--remove` undoes it
 ```
 
 ## Install, run, test
@@ -44,6 +51,7 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.13.
 ```
 uv sync
 uv run python tools/install-hooks.py   # register the hooks
+uv run python tools/install-agy-hooks.py   # the same for agy
 uv run guard check <path...>           # run every check on files or folders
 uv run pytest
 ```
