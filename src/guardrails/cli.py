@@ -199,7 +199,7 @@ def ui(screenshot: Path, box: tuple[int, int, int, int]) -> int:
         return 2
     print(f"squint: peak {'inside' if r.peak_in_focus else 'outside'} the focus box, ratio {r.ratio:.2f} "
           f"(min {measure.MIN_RATIO})")
-    print(f"background saturation: {r.background_saturation:.2f} (under {measure.MAX_BACKGROUND_SATURATION})")
+    print(f"background chroma: {r.background_chroma:.2f} (under {measure.MAX_BACKGROUND_CHROMA})")
     print(f"accent outside focus: {r.accent_percent:.1f}% (max {measure.MAX_ACCENT_PERCENT}%)")
     for failure in r.failures:
         print(f"- {failure}")

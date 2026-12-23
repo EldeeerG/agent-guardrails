@@ -41,7 +41,7 @@ lists and settings.
 | Measure | Passes when |
 |---|---|
 | Squint test: the screenshot is shrunk and blurred, leaving large light-dark differences | the strongest contrast is in the focus box, and the box scores at least 1.4 times the strongest area outside it |
-| Background: mean HSV saturation outside the focus box | under 0.15 |
+| Background: mean chroma (largest minus smallest RGB channel, 0 to 1) outside the focus box | under 0.14 |
 | Accent: pixels outside the focus box with saturation above 0.45 and brightness above 0.5 | at most 10% |
 
 Exit code 0 means pass, 1 means fail, 2 means the screenshot or the box could not be read. The blur sizes and the
@@ -93,7 +93,6 @@ and `tools/install-hooks.py`.
 
 - `guard ui` judges light-dark contrast only: two areas of different hue but equal brightness look alike to it.
 - Anything within about 7% of the screenshot width of the focus box counts as part of the focus.
-- HSV saturation is high for very dark tinted colors, so a navy background fails the saturation limit.
 - `guard ui` does not check the limit of two focus points on one reading line.
 - Finding messages are in Indonesian and assume the workspace layout in the global CLAUDE.md.
 - The README section check looks for headings only, not for what is under them.

@@ -14,7 +14,9 @@ WIDTH = 320
 SMALL_BLUR, LARGE_BLUR = 4, 24  # Gaussian radius at WIDTH
 WINDOW = 16  # half the side of an area window at WIDTH
 MIN_RATIO = 1.4  # k: focus score over the strongest area outside the focus box
-MAX_BACKGROUND_SATURATION = 0.15
+# Background colorfulness is chroma, the largest minus the smallest RGB channel: HSV saturation divides by brightness and
+# calls a near-black navy saturated. Screenshots that look neutral reach 0.114, clearly colored ones start at 0.161.
+MAX_BACKGROUND_CHROMA = 0.14
 ACCENT_SATURATION, ACCENT_VALUE = 0.45, 0.5
 MAX_ACCENT_PERCENT = 10
 
@@ -23,7 +25,7 @@ MAX_ACCENT_PERCENT = 10
 class Result:
     peak_in_focus: bool
     ratio: float
-    background_saturation: float
+    background_chroma: float
     accent_percent: float
 
     @property
@@ -33,9 +35,8 @@ class Result:
             out.append("squint: the strongest contrast is outside the focus box")
         if self.ratio < MIN_RATIO:
             out.append(f"squint: the focus box scores {self.ratio:.2f} times its strongest rival, needs {MIN_RATIO}")
-        if self.background_saturation >= MAX_BACKGROUND_SATURATION:
-            out.append(f"background: saturation {self.background_saturation:.2f}, needs under "
-                       f"{MAX_BACKGROUND_SATURATION}")
+        if self.background_chroma >= MAX_BACKGROUND_CHROMA:
+            out.append(f"background: chroma {self.background_chroma:.2f}, needs under {MAX_BACKGROUND_CHROMA}")
         if self.accent_percent > MAX_ACCENT_PERCENT:
             out.append(f"accent: {self.accent_percent:.1f}% of the pixels outside the focus box, at most "
                        f"{MAX_ACCENT_PERCENT}%")
@@ -83,8 +84,12 @@ def measure(image: Image.Image, box: tuple[int, int, int, int]) -> Result:
     outside = Image.new("L", image.size, 255)
     ImageDraw.Draw(outside).rectangle((x, y, x + w - 1, y + h - 1), fill=0)
 
+    red, green, blue = image.split()
+    chroma = ImageChops.subtract(ImageChops.lighter(ImageChops.lighter(red, green), blue),
+                                 ImageChops.darker(ImageChops.darker(red, green), blue))
+    background = ImageStat.Stat(chroma, outside).mean[0] / 255
+    # The HSV value floor keeps dark pixels out of the accent count.
     _, saturation, value = image.convert("HSV").split()
-    background = ImageStat.Stat(saturation, outside).mean[0] / 255
     accent = ImageChops.darker(saturation.point(lambda s: 255 if s > ACCENT_SATURATION * 255 else 0),
                                value.point(lambda v: 255 if v > ACCENT_VALUE * 255 else 0))
     accent_percent = ImageStat.Stat(accent, outside).mean[0] / 255 * 100

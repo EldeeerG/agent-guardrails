@@ -48,10 +48,22 @@ def test_large_flat_focus_passes():
     assert r.passed, r.failures
 
 
-def test_saturated_background_fails():
-    r = measure.measure(screen((BUTTON, (255, 255, 255)), background=(40, 90, 200)), BUTTON)
-    assert r.background_saturation > 0.15
-    assert any("background" in f for f in r.failures)
+# Labelled by eye from screenshots: these look neutral, although HSV calls the dark ones strongly saturated.
+NEUTRAL = ["0a0f19", "0d1117", "0f172a", "1e293b", "161616", "eef3ff", "fdf6ec"]
+COLORFUL = ["ffd6e0", "d1fae5", "1e1b4b", "3b0a0a", "0d4a2a", "4a5a8a", "2b5fc7"]
+
+
+@pytest.mark.parametrize("color", NEUTRAL)
+def test_near_neutral_background_passes(color):
+    r = measure.measure(screen((BUTTON, BLUE), background=f"#{color}"), BUTTON)
+    assert not any("background" in f for f in r.failures), r.failures
+    assert r.accent_percent == 0
+
+
+@pytest.mark.parametrize("color", COLORFUL)
+def test_colorful_background_fails(color):
+    r = measure.measure(screen((BUTTON, (255, 255, 255)), background=f"#{color}"), BUTTON)
+    assert any("background" in f for f in r.failures), r
 
 
 def test_accent_outside_the_focus_box_fails():
