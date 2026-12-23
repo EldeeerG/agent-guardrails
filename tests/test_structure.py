@@ -118,6 +118,12 @@ def test_both_task_templates_allowed_in_plan_root():
     assert check_layout(w) == []
 
 
+def test_plan_repo_files_and_folders_allowed():
+    w = Layout("ws", [], [".gitignore", "notes.md"], [".git", "_memory", "_handoff", "_draft"], [])
+    assert [f.path for f in check_layout(w)] == ["ws/Project/Plan/notes.md", "ws/Project/Plan/_draft"]
+    assert len(check_layout(Layout("ws", [], [], [], ["_memory"]))) == 2  # hanya berlaku di Plan/
+
+
 def test_readme_sections():
     assert check_readme_sections("r", GOOD_README) == []
     assert msgs(check_readme_sections("r", "# x\n\n## Status\n\nDone.\n")) == [

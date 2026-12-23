@@ -15,6 +15,9 @@ README_SECTIONS = {
     "Known limitations": "batas yang sudah diketahui",
     "Sources and licenses": "kredit dan lisensi untuk kode yang disalin atau diadaptasi, atau none",
 }
+# Isi Project/Plan/ yang bukan folder project: template, file repo, memori, dan brief handoff (agent-delegate T25-001).
+PLAN_FILES = {"_template-task.md", "_template-task-id.md", ".gitignore"}
+PLAN_DIRS = {".git", "_memory", "_handoff"}
 STATUS_VALUES = ("skeleton", "dalam pengerjaan", "selesai", "in progress", "done")
 STATUS_LIST = "skeleton / dalam pengerjaan / selesai (atau in progress / done)"
 GITHUB_ORIGIN = re.compile(r'\[remote "origin"\][^\[]*\burl\s*=\s*\S*github\.com')
@@ -43,10 +46,10 @@ def check_layout(w: Layout) -> list[Finding]:
             out.append(Finding("layout", f"{w.root}/{name}", 0, "file lepas di root workspace",
                                "Pindahkan ke folder project di Project/Project/<nama-project>/"))
     for name in w.plan_files:
-        if name not in ("_template-task.md", "_template-task-id.md"):
+        if name not in PLAN_FILES:
             out.append(Finding("layout", f"{w.root}/Project/Plan/{name}", 0, "file lepas di Project/Plan/",
                                "Pindahkan ke Project/Plan/<nama-project>/"))
-    for parent, names in (("Plan", w.plan_dirs), ("Project", w.project_dirs)):
+    for parent, names in (("Plan", [n for n in w.plan_dirs if n not in PLAN_DIRS]), ("Project", w.project_dirs)):
         for name in names:
             if not KEBAB.match(name) and name not in LEGACY_NAMES:
                 out.append(Finding("layout", f"{w.root}/Project/{parent}/{name}", 0,
