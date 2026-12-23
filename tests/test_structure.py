@@ -118,6 +118,11 @@ def test_both_task_templates_allowed_in_plan_root():
     assert check_layout(w) == []
 
 
+def test_agent_rule_files_allowed_in_workspace_root():
+    w = Layout("ws", ["AGENTS.md", "CLAUDE.md", "notes.md"], [], [], [])
+    assert [f.path for f in check_layout(w)] == ["ws/notes.md"]
+
+
 def test_plan_repo_files_and_folders_allowed():
     w = Layout("ws", [], [".gitignore", "notes.md"], [".git", "_memory", "_handoff", "_draft"], [])
     assert [f.path for f in check_layout(w)] == ["ws/Project/Plan/notes.md", "ws/Project/Plan/_draft"]

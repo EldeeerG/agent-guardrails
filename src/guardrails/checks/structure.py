@@ -42,7 +42,7 @@ def check_layout(w: Layout) -> list[Finding]:
             out.append(Finding("layout", f"{w.root}/Project/{name}", 0, "folder di luar Plan/ dan Project/",
                                "Pindahkan kode ke Project/Project/<nama-project>/ dan plan ke Project/Plan/<nama-project>/"))
     for name in w.root_files:
-        if name != "CLAUDE.md":
+        if name not in {"AGENTS.md", "CLAUDE.md"}:
             out.append(Finding("layout", f"{w.root}/{name}", 0, "file lepas di root workspace",
                                "Pindahkan ke folder project di Project/Project/<nama-project>/"))
     for name in w.plan_files:
