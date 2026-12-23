@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from guardrails import cli, report, turn
-from guardrails.checks import command, gate, plans
+from guardrails.checks import command, gate, plans, risk
 from guardrails.core import Finding
 
 
@@ -42,12 +42,31 @@ def post(payload: dict, ws: Path = cli.WORKSPACE) -> tuple[int, str, str]:
     return 0, json.dumps(context, ensure_ascii=False), ""
 
 
+def ask(command_text: str, cwd: str) -> tuple[int, str, str]:
+    """Ask the user before a delete outside temp folders, or a push that carries secrets."""
+    reasons = []
+    deleted = risk.deleted_outside_temp(command_text, cwd)
+    if deleted:
+        reasons.append(f"Deletes outside temp folders: {', '.join(deleted[:5])}")
+    for repo in risk.push_dirs(command_text, cwd):
+        found = risk.unpushed_secrets(repo)
+        if found:
+            reasons.append(f"Unpushed commits in {repo}: {'; '.join(found[:5])}")
+    if not reasons:
+        return 0, "", ""
+    decision = {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+                "permissionDecisionReason": ". ".join(reasons)}
+    return 0, json.dumps({"hookSpecificOutput": decision}, ensure_ascii=False), ""
+
+
 def pre(payload: dict, ws: Path = cli.WORKSPACE) -> tuple[int, str, str]:
     """Perintah shell: tolak kill berdasarkan nama. Edit/Write: gerbang persetujuan untuk Project/Project/<p>/."""
     command_text = payload.get("tool_input", {}).get("command")
     if command_text:
         findings = command.kill_by_name(command_text)
-        return (2, "", report.format(findings)) if findings else (0, "", "")
+        if findings:
+            return 2, "", report.format(findings)
+        return ask(command_text, payload.get("cwd") or str(ws))
     raw = payload.get("tool_input", {}).get("file_path")
     projects = ws / "Project" / "Project"
     if not raw or projects not in Path(raw).resolve().parents:

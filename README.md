@@ -18,6 +18,7 @@ that workspace under `Project/Plan/agent-guardrails/`.
 | plans | after Edit/Write | Task files that do not follow the template, `_index.md` out of sync, more than three active master plans |
 | approval gate | before Edit/Write | Writes to a project's code while none of its tasks is in status `dikerjakan` (a task starts once the user approves its stage, or right away for a small reversible fix) |
 | shell command | before Bash/PowerShell | Commands that kill processes by program name instead of by PID or port owner |
+| shell command | before Bash/PowerShell | Asks the user before a delete outside temp folders, or a `git push` whose unpushed commits hold a key, a token, or `.env` (needs `gitleaks`) |
 | Stop | end of a turn | A reminder when the turn changed a project whose `dikerjakan` task still has an empty Hasil section |
 
 Exceptions go in a `[abaikan]` table in `guardrails.toml` at a project root, with the reason in a comment.
