@@ -154,6 +154,20 @@ def plan_findings(paths: list[Path], ws: Path) -> list[Finding]:
     if any(f == p or p in f.parents for f in masters for p in paths):
         out += plans.wip_findings({f.as_posix(): plans.plan_status_word(f.read_text(encoding="utf-8"))
                                    for f in masters})
+    return out + retired_findings(paths, plan_dir)
+
+
+def retired_findings(paths: list[Path], plan_dir: Path) -> list[Finding]:
+    """Open tasks in the retired projects that `paths` touch."""
+    out = []
+    for d in sorted(p for p in plan_dir.iterdir() if p.is_dir()):
+        if not any(d == p or d in p.parents or p in d.parents for p in paths):
+            continue
+        words = [plans.plan_status_word(f.read_text(encoding="utf-8")) for f in d.glob("[0-9][0-9]-*.md")]
+        if plans.is_retired(words):
+            found = (plans.retired_finding(f.as_posix(), d.name, f.read_text(encoding="utf-8"))
+                     for f in sorted(d.glob("tasks/*/T*.md")))
+            out += [f for f in found if f]
     return out
 
 

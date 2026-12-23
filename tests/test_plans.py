@@ -143,6 +143,32 @@ def test_wip_on_disk_only_when_master_plan_is_covered(tmp_path):
     assert cli.plan_findings([stage], ws) == []  # folder tahap saja: WIP tidak dihitung
 
 
+def test_is_retired():
+    assert plans.is_retired(["selesai", "digantikan"]) and plans.is_retired(["superseded"])
+    assert not plans.is_retired(["digantikan", "ditunda"]) and not plans.is_retired(["superseded", "active"])
+    assert not plans.is_retired(["selesai"]) and not plans.is_retired(["digantikan", None]) and not plans.is_retired([])
+
+
+def test_retired_project_with_open_task(tmp_path):
+    ws = tmp_path
+    plan = ws / "Project" / "Plan"
+    stage = plan / "a" / "tasks" / "tahap-1-x"
+    stage.mkdir(parents=True)
+    (plan / "_template-task.md").write_text(TEMPLATE, encoding="utf-8")
+    master, file = plan / "a" / "01-x.md", stage / "T01-001-a.md"
+    master.write_text("# X\n\nStatus: digantikan oleh b.\n", encoding="utf-8")
+    file.write_text(task(), encoding="utf-8")
+    (stage / "_index.md").write_text("| T01-001 | [A](T01-001-a.md) | belum |\n", encoding="utf-8")
+    for covered in (master, file, plan):
+        found = cli.plan_findings([covered], ws)
+        assert [(f.path, f.tingkat) for f in found] == [(file.as_posix(), "error")]
+    master.write_text("# X\n\nStatus: ditunda.\n", encoding="utf-8")
+    assert cli.plan_findings([master], ws) == []
+    master.write_text("# X\n\nStatus: digantikan oleh b.\n", encoding="utf-8")
+    file.write_text(task("dibatalkan (diganti b)"), encoding="utf-8")
+    assert cli.retired_findings([master], plan) == []
+
+
 def test_open_task_ids():
     texts = {"T01-001-a.md": task("dikerjakan"), "T01-002-b.md": task("dikerjakan", "sudah"),
              "T01-003-c.md": task("belum"), "T01-004-d.md": task("dikerjakan (menunggu review user)")}

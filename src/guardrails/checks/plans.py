@@ -9,6 +9,8 @@ STATUS_BY_LANG = {"id": ("belum", "dikerjakan", "selesai", "dibatalkan"),
                   "en": ("todo", "doing", "done", "cancelled")}
 IN_PROGRESS = ("dikerjakan", "doing")
 DONE = ("selesai", "done")
+OPEN = ("belum", "todo") + IN_PROGRESS
+SUPERSEDED = ("digantikan", "superseded")
 RESULT_SECTIONS = ("Hasil", "Result")
 TEMPLATE_NAMES = {"en": "_template-task.md", "id": "_template-task-id.md"}
 # Penanda bahasa sebuah task: kunci tabel dan heading dari template masing-masing bahasa.
@@ -144,6 +146,20 @@ def wip_findings(statuses: dict[str, str | None]) -> list[Finding]:
                         "Ubah plan yang tidak sedang dikerjakan jadi ditunda (paused)", "peringatan")
                 for path in active]
     return out
+
+
+def is_retired(words: list[str | None]) -> bool:
+    """`words`: `plan_status_word` for every plan of one project. True when a plan was superseded and none is open."""
+    return any(w in SUPERSEDED for w in words) and all(w in SUPERSEDED + DONE for w in words)
+
+
+def retired_finding(path: str, project: str, text: str) -> Finding | None:
+    """An open task of a retired project keeps the project in every status list."""
+    status = base_status(table(text).get("Status", ""))
+    if status not in OPEN:
+        return None
+    return Finding("plan", path, 0, f"task {status} in {project}, whose plans are superseded",
+                   "Cancel the task (cancelled / dibatalkan), or write it in the project that replaced this one")
 
 
 def open_task_ids(texts: dict[str, str]) -> list[str]:
