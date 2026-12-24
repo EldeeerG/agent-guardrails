@@ -124,7 +124,7 @@ def test_agent_rule_files_allowed_in_workspace_root():
 
 
 def test_plan_repo_files_and_folders_allowed():
-    w = Layout("ws", [], [".gitignore", "notes.md"], [".git", "_memory", "_handoff", "_draft"], [])
+    w = Layout("ws", [], [".gitignore", "notes.md"], [".git", "_memory", "_handoff", "_audit", "_draft"], [])
     assert [f.path for f in check_layout(w)] == ["ws/Project/Plan/notes.md", "ws/Project/Plan/_draft"]
     assert len(check_layout(Layout("ws", [], [], [], ["_memory"]))) == 2  # hanya berlaku di Plan/
 

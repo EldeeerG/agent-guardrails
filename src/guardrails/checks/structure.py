@@ -15,9 +15,9 @@ README_SECTIONS = {
     "Known limitations": "batas yang sudah diketahui",
     "Sources and licenses": "kredit dan lisensi untuk kode yang disalin atau diadaptasi, atau none",
 }
-# Isi Project/Plan/ yang bukan folder project: template, file repo, memori, dan brief handoff (agent-delegate T25-001).
+# Isi Project/Plan/ yang bukan folder project: template, file repo, memori, dan brief handoff (agent-delegate T25-001), audit bulanan (agent-delegate T00-034).
 PLAN_FILES = {"_template-task.md", "_template-task-id.md", ".gitignore"}
-PLAN_DIRS = {".git", "_memory", "_handoff"}
+PLAN_DIRS = {".git", "_audit", "_memory", "_handoff"}
 STATUS_VALUES = ("skeleton", "dalam pengerjaan", "selesai", "in progress", "done")
 STATUS_LIST = "skeleton / dalam pengerjaan / selesai (atau in progress / done)"
 GITHUB_ORIGIN = re.compile(r'\[remote "origin"\][^\[]*\burl\s*=\s*\S*github\.com')
