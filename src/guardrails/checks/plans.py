@@ -18,6 +18,8 @@ MARKERS = {"id": {"Tahap", "Dependensi", "Estimasi", "Tujuan", "Konteks", "Langk
                   "Hasil"},
            "en": {"Stage", "Depends on", "Estimate", "Goal", "Context", "Steps", "Verification", "Out of scope",
                   "Result"}}
+# Task lama tidak punya baris ini (agent-guardrails T00-011).
+OPTIONAL_ROWS = {"Device"}
 ROW = re.compile(r"^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$")
 STATUS = re.compile(r"^(\S+)(?: \(.+\))?$")
 MASTER_STATUS_BY_LANG = {"id": ("aktif", "ditunda", "selesai", "digantikan"),
@@ -80,7 +82,7 @@ def check_task(path: str, isi: str, templates: dict[str, str]) -> list[Finding]:
     if not TASK_NAME.match(name):
         out.append(Finding("plan", path, 0, "nama file task tidak sesuai pola",
                            "Pakai T<NN>-<NNN>-<slug>.md, slug kebab-case"))
-    missing_keys = [k for k in table(template) if k not in table(isi)]
+    missing_keys = [k for k in table(template) if k not in table(isi) and k not in OPTIONAL_ROWS]
     if missing_keys:
         out.append(Finding("plan", path, 0, f"tabel task tanpa baris {', '.join(missing_keys)}",
                            f"Salin tabel dari {TEMPLATE_NAMES[lang]}"))

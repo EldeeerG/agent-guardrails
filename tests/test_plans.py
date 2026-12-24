@@ -210,6 +210,12 @@ def test_english_task_checked_against_english_template():
     ]
 
 
+def test_device_row_of_the_template_is_optional():
+    template = TEMPLATE_EN.replace("| Status | todo |\n", "| Status | todo |\n| Device | advan |\n| Depends on | none |\n")
+    findings = plans.check_task("d/T01-001-a.md", task_en(), {"en": template})
+    assert msgs(findings) == ["tabel task tanpa baris Depends on"]
+
+
 def test_english_task_without_english_template_checks_status_only():
     assert plans.check_task("d/T01-001-a.md", task_en("doing", goal=False), {"id": TEMPLATE}) == []
     assert msgs(plans.check_task("d/T01-001-a.md", task_en("beres"), {"id": TEMPLATE})) == [
