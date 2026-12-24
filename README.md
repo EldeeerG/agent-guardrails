@@ -87,7 +87,7 @@ uv run pytest
 ## Data and backup
 
 Nothing lives outside git except the gitignored scan reports `docs/audit-*.txt` and `.venv`. Restore with `uv sync`
-and `tools/install-hooks.py`.
+and `tools/install-hooks.py`. The reports are not synced to another laptop, because `guard check` writes them again.
 
 ## Known limitations
 
