@@ -119,7 +119,7 @@ def test_both_task_templates_allowed_in_plan_root():
 
 
 def test_agent_rule_files_allowed_in_workspace_root():
-    w = Layout("ws", ["AGENTS.md", "CLAUDE.md", "notes.md"], [], [], [])
+    w = Layout("ws", ["AGENTS.md", "CLAUDE.md", ".stignore", "notes.md"], [], [], [])
     assert [f.path for f in check_layout(w)] == ["ws/notes.md"]
 
 
